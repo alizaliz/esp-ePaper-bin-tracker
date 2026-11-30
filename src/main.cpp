@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
@@ -71,6 +72,9 @@ static const int BATTERY_CUTOFF_MV = 3500;
 // within a day, so the once-a-day refresh alone can miss it.
 static const int BATTERY_WATCH_MV = 3700;
 static const int BATTERY_WATCH_INTERVAL_S = 60 * 60;
+// Boards that can't switch themselves off (no battery hold) sleep behind the
+// charge screen instead, waking this often to see whether they're charging.
+static const int FLAT_RECHECK_INTERVAL_S = 6 * 60 * 60;
 
 static const int WIFI_TIMEOUT_MS = 15000;
 static const int NTP_TIMEOUT_MS = 10000;
@@ -98,6 +102,8 @@ RTC_DATA_ATTR static time_t next_refresh = 0;
 RTC_DATA_ATTR static bool battery_low = false;
 // The last battery reading, in millivolts (0 if unknown).
 RTC_DATA_ATTR static int last_battery_mv = 0;
+// Set while the charge screen is up on a board that can't switch itself off.
+RTC_DATA_ATTR static bool charge_screen_up = false;
 RTC_DATA_ATTR static int failed_refreshes = 0;
 // Set after a successful fetch. RTC memory is cleared by power loss, so this
 // is false until the first fetch after power returns.
@@ -146,6 +152,17 @@ static void log_wakeup_cause(void) {
 
 static bool pwr_button_pressed(void) {
   return gpio_get_level(PWR_BUTTON_PIN) == 0;
+}
+
+// Lets a press of PWR wake the board from deep sleep. A button without a
+// pull-up on the board keeps the internal one on while asleep.
+static void enable_button_wake(void) {
+  esp_sleep_enable_ext1_wakeup_io(1ULL << PWR_BUTTON_PIN, ESP_EXT1_WAKEUP_ANY_LOW);
+#if PWR_BUTTON_INTERNAL_PULLUP
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+  rtc_gpio_pullup_en(PWR_BUTTON_PIN);
+  rtc_gpio_pulldown_dis(PWR_BUTTON_PIN);
+#endif
 }
 
 // The system clock keeps running through deep sleep once it has been set by
@@ -249,7 +266,7 @@ static void awake_cap_expired(void*) {
   config_service::stop();
   failed_refreshes++;
   next_refresh = time(nullptr) + RETRY_INTERVAL_S;
-  esp_sleep_enable_ext1_wakeup_io(1ULL << PWR_BUTTON_PIN, ESP_EXT1_WAKEUP_ANY_LOW);
+  enable_button_wake();
   esp_sleep_enable_timer_wakeup((uint64_t)RETRY_INTERVAL_S * 1000000ULL);
   esp_deep_sleep_start();
 }
@@ -363,7 +380,7 @@ static void enter_deep_sleep(void) {
   while (pwr_button_pressed()) {
     vTaskDelay(pdMS_TO_TICKS(50));
   }
-  esp_sleep_enable_ext1_wakeup_io(1ULL << PWR_BUTTON_PIN, ESP_EXT1_WAKEUP_ANY_LOW);
+  enable_button_wake();
 
   printf("Awake for %lld ms; deep sleeping for %lld minutes\n", esp_timer_get_time() / 1000,
          sleep_s / 60);
@@ -398,12 +415,56 @@ static int check_battery(int& millivolts) {
   return percent;
 }
 
+// For boards that can't switch themselves off: with the battery nearly flat,
+// leaves the charge screen up and deep sleeps, waking every few hours for a
+// moment (no Wi-Fi, no redraw) to see whether it's being charged. A charging
+// cell soon reads above BATTERY_WATCH_MV, and then the board carries on as
+// normal. The cell's own protection circuit is the last line of defence.
+static void sleep_while_battery_flat(int millivolts) {
+  const int resume_mv = charge_screen_up ? BATTERY_WATCH_MV : BATTERY_CUTOFF_MV;
+  if (millivolts >= resume_mv) {
+    if (charge_screen_up) printf("Battery charging: carrying on\n");
+    charge_screen_up = false;
+    return;
+  }
+  if (usb_serial_jtag_is_connected()) {
+    printf("Battery flat, but a computer is connected: carrying on while it charges\n");
+    charge_screen_up = false;
+    return;
+  }
+  if (!charge_screen_up) {
+    printf("Battery at %.2f V, below %.2f V: showing the charge screen\n", millivolts / 1000.0,
+           BATTERY_CUTOFF_MV / 1000.0);
+    if (display().showChargeScreen() != ESP_OK) {
+      printf("Failed to update the display\n");
+    }
+    charge_screen_up = true;
+  }
+  if (clock_is_set()) {
+    stats::endWake(local_today(), (uint32_t)(esp_timer_get_time() / 1000), false);
+  }
+  while (pwr_button_pressed()) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
+  printf("Battery flat: sleeping for %d hours\n", FLAT_RECHECK_INTERVAL_S / 3600);
+  config_service::stop();
+  enable_button_wake();
+  esp_sleep_enable_timer_wakeup((uint64_t)FLAT_RECHECK_INTERVAL_S * 1000000ULL);
+  esp_deep_sleep_start();
+}
+
 // With the battery nearly flat, leaves a "charge me" screen up and switches
 // the board off completely by releasing the battery hold. Only the PWR button
 // or plugging in USB turns it back on. On USB power the board keeps running
 // after the release; then it re-latches the hold and carries on as normal.
+// Boards without a battery hold sleep instead (see sleep_while_battery_flat).
 static void power_off_if_battery_flat(int millivolts) {
-  if (millivolts <= 0 || millivolts >= BATTERY_CUTOFF_MV) return;
+  if (millivolts <= 0) return;
+  if (!board_power::canSwitchOff()) {
+    sleep_while_battery_flat(millivolts);
+    return;
+  }
+  if (millivolts >= BATTERY_CUTOFF_MV) return;
   printf("Battery at %.2f V, below %.2f V: showing the charge screen and switching off\n",
          millivolts / 1000.0, BATTERY_CUTOFF_MV / 1000.0);
   if (display().showChargeScreen() != ESP_OK) {
@@ -459,10 +520,13 @@ static void blink_led(const char* reason, const BlinkStep (&pattern)[N]) {
   board_power::setLed(false);
 }
 
-// Onboard SHTC3 sensor. Read straight after waking, before Wi-Fi and the
+// Onboard SHTC3 sensor (Waveshare board only). Read straight after waking, before Wi-Fi and the
 // display warm the board.
 static IndoorReading read_sensor(void) {
   IndoorReading reading = {};
+#if !BOARD_HAS_INDOOR_SENSOR
+  return reading;  // no sensor on this board
+#endif
   float humidity_pct;
   if (shtc3::read(reading.temperatureC, humidity_pct) == ESP_OK) {
     reading.valid = true;
@@ -754,7 +818,9 @@ extern "C" void app_main(void) {
 
   gpio_config_t button = {};
   button.pin_bit_mask = 1ULL << PWR_BUTTON_PIN;
-  button.mode = GPIO_MODE_INPUT;  // the board has its own pull-up
+  button.mode = GPIO_MODE_INPUT;
+  // The Waveshare board has its own pull-up; the XIAO needs the internal one.
+  button.pull_up_en = PWR_BUTTON_INTERNAL_PULLUP ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
   gpio_config(&button);
 
   int battery_mv = 0;

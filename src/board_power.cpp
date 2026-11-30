@@ -1,11 +1,63 @@
 #include "board_power.h"
 
+#include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
 
 #include "board_pins.h"
 
 namespace board_power {
+
+#if CONFIG_BIN_TRACKER_BOARD_XIAO_C6
+
+namespace {
+
+constexpr const char* TAG = "board_power";
+bool initialised = false;
+
+esp_err_t output(gpio_num_t pin, int level) {
+  // Set the level before switching the pin to an output so it never glitches.
+  ESP_RETURN_ON_ERROR(gpio_set_level(pin, level), TAG, "set level failed");
+  gpio_config_t config = {};
+  config.pin_bit_mask = 1ULL << pin;
+  config.mode = GPIO_MODE_OUTPUT;
+  ESP_RETURN_ON_ERROR(gpio_config(&config), TAG, "config failed");
+  return gpio_set_level(pin, level);
+}
+
+}  // namespace
+
+esp_err_t init() {
+  if (initialised) return ESP_OK;
+  // The RF switch must be powered (GPIO3 low) or Wi-Fi gets no antenna.
+  // These pins aren't held in deep sleep, which switches the RF switch off
+  // while the board sleeps.
+  ESP_RETURN_ON_ERROR(output(ANTENNA_SELECT_PIN, 0), TAG, "antenna select failed");
+  ESP_RETURN_ON_ERROR(output(RF_SWITCH_POWER_PIN, 0), TAG, "RF switch power failed");
+  ESP_RETURN_ON_ERROR(output(LED_PIN, 1), TAG, "LED init failed");
+  // Keep the LED pin as it is through light sleep, which blink_led uses.
+  gpio_sleep_sel_dis(LED_PIN);
+  initialised = true;
+  return ESP_OK;
+}
+
+// The module stays powered; the display driver puts the panel into its own
+// deep sleep after each refresh.
+esp_err_t setEpdPower(bool) { return ESP_OK; }
+
+bool canSwitchOff() { return false; }
+
+esp_err_t setBatteryHold(bool) { return ESP_ERR_NOT_SUPPORTED; }
+
+esp_err_t setLed(bool on) {
+  ESP_RETURN_ON_FALSE(initialised, ESP_ERR_INVALID_STATE, TAG, "init() not called");
+  return gpio_set_level(LED_PIN, on ? 0 : 1);  // lit when low
+}
+
+i2c_master_bus_handle_t i2cBus() { return nullptr; }
+
+#else  // Waveshare board
+
 namespace {
 
 constexpr const char* TAG = "board_power";
@@ -78,6 +130,8 @@ esp_err_t setEpdPower(bool on) {
   return setOutput(EXIO_EPD_POWER, on);
 }
 
+bool canSwitchOff() { return true; }
+
 esp_err_t setBatteryHold(bool on) {
   ESP_RETURN_ON_FALSE(expander != nullptr, ESP_ERR_INVALID_STATE, TAG, "init() not called");
   return setOutput(EXIO_BATTERY_HOLD, on);
@@ -90,5 +144,7 @@ esp_err_t setLed(bool on) {
 }
 
 i2c_master_bus_handle_t i2cBus() { return bus; }
+
+#endif
 
 }  // namespace board_power

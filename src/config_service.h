@@ -6,7 +6,8 @@
 // single lines starting with "@@CFG " so the page can tell them apart from
 // the log output on the same port (readers should look for the marker
 // anywhere in a line, in case log output runs into it). Commands:
-//   hello            -> {"ok":true,"device":"esp-ePaper-bin-tracker","version":"v1.1.0"}
+//   hello            -> {"ok":true,"device":"esp-ePaper-bin-tracker","version":"v1.1.0",
+//                        "board":"xiao-esp32c6"}
 //   get              -> {"ok":true,"settings":{...}}  (no Wi-Fi password)
 //   set + settings   -> validates and saves; {"ok":true} or {"ok":false,"error":"..."}
 //   reset            -> forgets saved settings, back to the config.h defaults

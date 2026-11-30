@@ -13,6 +13,7 @@
 #include "esp_https_ota.h"
 #include "esp_ota_ops.h"
 
+#include "board_pins.h"
 #include "settings.h"
 
 // UPDATE_REPOSITORY comes from config.h, or the example's default without it.
@@ -99,7 +100,9 @@ esp_err_t fetchLatestRelease(Release& release) {
   ESP_RETURN_ON_FALSE(at != std::string::npos, ESP_ERR_NOT_FOUND, TAG, "no releases yet");
   release.tag = location.substr(at + marker.size());
   // Asset name set by .github/workflows/release.yml.
-  release.appUrl = base + "/download/" + release.tag + "/bin-tracker-" + release.tag + "-app.bin";
+  // Each board has its own app image (BOARD_RELEASE_SUFFIX in board_pins.h).
+  release.appUrl = base + "/download/" + release.tag + "/bin-tracker-" + release.tag +
+                   BOARD_RELEASE_SUFFIX + "-app.bin";
   return ESP_OK;
 }
 

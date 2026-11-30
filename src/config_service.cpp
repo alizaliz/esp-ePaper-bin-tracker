@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "board_pins.h"
 #include "ota_updater.h"
 #include "settings.h"
 #include "stats.h"
@@ -60,6 +61,7 @@ void handle(const std::string& line) {
     cJSON* json = cJSON_CreateObject();
     cJSON_AddStringToObject(json, "device", "esp-ePaper-bin-tracker");
     cJSON_AddStringToObject(json, "version", ota::currentVersion());
+    cJSON_AddStringToObject(json, "board", BOARD_NAME);
     replyOk(json);
   } else if (command == "get") {
     cJSON* json = cJSON_CreateObject();

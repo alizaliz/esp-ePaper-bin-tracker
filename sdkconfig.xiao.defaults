@@ -1,0 +1,10 @@
+# Extra defaults for the Seeed XIAO ESP32C6 build (version 2 hardware), on top
+# of sdkconfig.defaults. platformio.ini passes both for the xiao-esp32c6 env.
+CONFIG_BIN_TRACKER_BOARD_XIAO_C6=y
+
+# The XIAO has 4MB of flash, so the app slots are smaller.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
+
+# Log over USB only. UART0's TX pin is D6, which drives the display's CS line.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

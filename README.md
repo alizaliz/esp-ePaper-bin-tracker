@@ -235,7 +235,7 @@ On paper, that's about 20–25µA asleep plus about 0.3mAh a day for refreshes: 
 
 ## Version 2 hardware (in progress)
 
-Version 2 replaces the all-in-one Waveshare board with a Seeed XIAO ESP32C6, a separate e-paper module, a battery and a few small parts. It keeps the same chip and the same display controller, so the firmware and the drawings carry over. The firmware doesn't support this hardware yet.
+Version 2 replaces the all-in-one Waveshare board with a Seeed XIAO ESP32C6, a separate e-paper module, a battery and a few small parts. It keeps the same chip and the same display controller, so the firmware and the drawings carry over. The firmware has a separate build for it, not yet tested on real hardware.
 
 ### Parts
 
@@ -275,6 +275,22 @@ That's about US$25–35, including the spare XIAO.
 - Check the lead's colours against the labels on the module before connecting: they can differ between batches.
 - `python3 tools/docs/make_wiring.py` redraws the diagram.
 
+### Building and flashing
+
+```sh
+pio run -e xiao-esp32c6 -t upload
+```
+
+`pio run` on its own still builds the Waveshare board. Releases include both: the XIAO's files have `-xiao` in their names (`bin-tracker-<version>-xiao-full.bin` to flash from scratch), and a XIAO only ever installs the XIAO updates.
+
+Differences from the Waveshare board:
+
+- **Flat battery:** the XIAO can't switch itself off. Below 3.5V it shows the "Battery flat, CHARGE" screen and deep sleeps, waking for a moment every 6 hours to check whether it's charging. Once the battery reads above 3.7V it carries on as normal. The battery's protection circuit is the last line of defence.
+- **No indoor sensor:** with no forecast, the temperature shows `--°`.
+- **LED:** the XIAO's user LED does the bin night and low battery blinks. The charge LED is the XIAO's own.
+- **Logs:** they go over USB only, because UART0's pin is D6, the display's CS line.
+- **Flash:** 4MB, so each app slot is 1.9MB, against 4MB on the Waveshare board. The app is 1.6MB now.
+
 ## Development
 
 <details>
@@ -293,7 +309,7 @@ That's about US$25–35, including the spare XIAO.
 | `src/ui/mono_convert.*` | Greyscale to black and white, and the 180° flip |
 | `src/display_manager.*`, `src/epd_ssd1681.*` | LVGL setup and the e-paper panel driver |
 | `src/shtc3.*`, `src/battery.*` | Onboard sensor and battery reading |
-| `src/board_power.*`, `src/board_pins.h` | I2C, the I/O expander (panel power, battery hold, LED) and pins |
+| `src/board_power.*`, `src/board_pins.h`, `src/Kconfig.projbuild` | Each board's pins and power control: the Waveshare board's I/O expander (panel power, battery hold, LED), or the XIAO's GPIOs and antenna switch. The board is a Kconfig choice |
 | `src/config.example.h` | Default settings built into the firmware |
 | `components/fonts/` | Generated fonts: Gochi Hand |
 | `components/doodles/` | Generated drawings: the bubble, bins, weather, Binny and status icons |
@@ -305,6 +321,7 @@ That's about US$25–35, including the spare XIAO.
 | `tools/docs/` | Regenerates the README images, the battery chart and the version 2 wiring diagram |
 | `.github/workflows/` | CI and releases |
 | `sdkconfig.defaults`, `partitions.csv` | ESP-IDF settings and the flash layout (two 4MB app slots for updates) |
+| `sdkconfig.xiao.defaults`, `partitions_4mb.csv` | The XIAO build's extra settings (board, 4MB flash, USB-only logging) and its flash layout (two 1.9MB app slots) |
 
 </details>
 

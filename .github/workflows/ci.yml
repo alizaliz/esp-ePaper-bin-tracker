@@ -24,7 +24,7 @@ jobs:
           path: |
             ~/.platformio
             managed_components
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'dependencies.lock', 'sdkconfig.defaults') }}
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'dependencies.lock', 'sdkconfig.defaults', 'sdkconfig.xiao.defaults') }}
 
       - name: Install PlatformIO
         run: pip install platformio
@@ -34,7 +34,7 @@ jobs:
       - name: Build firmware
         # The first build after a clean can fail once while PlatformIO sets up
         # the ESP-IDF component manager; a second run succeeds.
-        run: pio run || pio run
+        run: pio run -e esp32-c6-devkitc-1 -e xiao-esp32c6 || pio run -e esp32-c6-devkitc-1 -e xiao-esp32c6
 
       - name: Council parser tests
         run: tests/run.sh
@@ -55,6 +55,14 @@ jobs:
             .pio/build/esp32-c6-devkitc-1/firmware.bin
             .pio/build/esp32-c6-devkitc-1/bootloader.bin
             .pio/build/esp32-c6-devkitc-1/partitions.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-xiao
+          path: |
+            .pio/build/xiao-esp32c6/firmware.bin
+            .pio/build/xiao-esp32c6/bootloader.bin
+            .pio/build/xiao-esp32c6/partitions.bin
 
       - uses: actions/upload-artifact@v4
         with:

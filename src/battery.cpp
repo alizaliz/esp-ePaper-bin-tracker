@@ -10,7 +10,7 @@ namespace {
 
 constexpr const char* TAG = "battery";
 constexpr adc_channel_t CHANNEL = ADC_CHANNEL_0;  // GPIO0 (BAT_ADC)
-constexpr float DIVIDER = 2.0f;                    // 200k / 200k
+constexpr float DIVIDER = 2.0f;                    // two equal resistors
 constexpr int SAMPLES = 16;
 
 // Resting voltage to charge for a typical lithium polymer cell.

@@ -1,0 +1,18 @@
+menu "Bin tracker"
+
+choice BIN_TRACKER_BOARD
+    prompt "Board"
+    default BIN_TRACKER_BOARD_WAVESHARE
+    help
+        The hardware the firmware runs on. Each PlatformIO environment sets
+        this through its sdkconfig defaults.
+
+config BIN_TRACKER_BOARD_WAVESHARE
+    bool "Waveshare ESP32-C6 1.54\" e-Paper board"
+
+config BIN_TRACKER_BOARD_XIAO_C6
+    bool "Seeed XIAO ESP32C6 with the Waveshare 1.54\" e-Paper module"
+
+endchoice
+
+endmenu
