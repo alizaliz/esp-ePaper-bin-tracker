@@ -207,7 +207,7 @@ Percentages are estimated from the battery voltage, so treat the draw as approxi
 
 #### Improvements for the next hardware
 
-The next build drops the all-in-one board for a small ESP32-C6 board, a display module and the battery, with nothing else. The aim is months on a charge instead of days.
+The next build drops the all-in-one board for a small ESP32-C6 board, a display module and the battery, with nothing else. The aim is months on a charge instead of days. The parts and wiring are under [Version 2 hardware](#version-2-hardware-in-progress).
 
 | Change | Why | Expected saving |
 | --- | --- | --- |
@@ -232,6 +232,48 @@ On paper, that's about 20–25µA asleep plus about 0.3mAh a day for refreshes: 
 - Deep sleep turns off USB, so a sleeping board can't be flashed or configured. It stays awake while a computer is connected; turn off **Stay awake on USB** to test real sleep while plugged in. Chargers and power banks don't count as a computer.
 
 </details>
+
+## Version 2 hardware (in progress)
+
+Version 2 replaces the all-in-one Waveshare board with a Seeed XIAO ESP32C6, a separate e-paper module, a battery and a few small parts. It keeps the same chip and the same display controller, so the firmware and the drawings carry over. The firmware doesn't support this hardware yet.
+
+### Parts
+
+| # | Part | Qty | Approx. price (US$) | Purpose and notes |
+|---|---|---|---|---|
+| 1 | Seeed Studio XIAO ESP32C6 | 2 | 5–7 each | The main board: same chip as the Waveshare board, with a LiPo charger, USB-C and its own LED, drawing about 15µA asleep. The second is a spare. Buy it with headers already soldered on. |
+| 2 | Waveshare 1.54inch e-Paper Module (B/W, 200×200) | 1 | 12–15 | The display, with its driver circuit and 8-wire lead. **The listing must say V2 or SSD1681**: the older version uses a different controller. |
+| 3 | 3.7V single-cell LiPo, 500mAh, with protection circuit | 1 | 5–8 | For example size 503035 (5 × 30 × 35mm). Check the plug polarity, because it varies between sellers. |
+| 4 | 1MΩ resistor | 2 | cents | A voltage divider so the board can read the battery. They draw about 2µA, against 10µA for the more common 200kΩ. |
+| 5 | 100nF ceramic capacitor | 1 | cents | Keeps the battery reading steady, which resistors this large need. |
+| 6 | 6×6mm tactile push button | 1–2 | cents | Wakes the board and refreshes the screen, like the PWR button now. |
+| 7 | Hook-up wire, and a breadboard or perfboard | — | — | A breadboard while testing, then perfboard once it works. |
+
+That's about US$25–35, including the spare XIAO.
+
+### Wiring
+
+![Wiring diagram: the XIAO ESP32C6 in the middle, the e-paper module on the right wired to 3V3, GND, D10, D8 and D3 to D6, the battery divider and capacitor on D0, the button on D1, and the battery on the pads underneath](docs/images/wiring_v2.svg)
+
+| XIAO pin | Connects to | Wire on the module's lead |
+|---|---|---|
+| 3V3 | Display VCC | Grey |
+| GND | Display GND | Brown |
+| D10 | Display DIN | Blue |
+| D8 | Display CLK | Yellow |
+| D6 | Display CS | Orange |
+| D5 | Display DC | Green |
+| D4 | Display RST | White |
+| D3 | Display BUSY | Purple |
+| D0 (A0) | Battery divider: R1 to BAT+, R2 and C1 to GND | — |
+| D1 | Button, other side to GND | — |
+| BAT+, BAT− (pads underneath) | Battery | — |
+
+- D0, D1 and D2 are the only pins that can read a voltage or wake the board from deep sleep, so they're kept for the battery reading and the button. D2, D7 and D9 stay free.
+- The button needs no resistor: the firmware turns on the pin's internal pull-up.
+- The display stays powered and is put into its own deep sleep, so it needs no power switch.
+- Check the lead's colours against the labels on the module before connecting: they can differ between batches.
+- `python3 tools/docs/make_wiring.py` redraws the diagram.
 
 ## Development
 
@@ -260,7 +302,7 @@ On paper, that's about 20–25µA asleep plus about 0.3mAh a day for refreshes: 
 | `tests/` | Council parser tests, fixture and the live page check |
 | `tools/fonts/`, `tools/doodles/` | Generators for the fonts and the drawings |
 | `tools/preview/` | Renders the screen to PNGs on a computer |
-| `tools/docs/` | Regenerates the README images and the battery chart |
+| `tools/docs/` | Regenerates the README images, the battery chart and the version 2 wiring diagram |
 | `.github/workflows/` | CI and releases |
 | `sdkconfig.defaults`, `partitions.csv` | ESP-IDF settings and the flash layout (two 4MB app slots for updates) |
 
