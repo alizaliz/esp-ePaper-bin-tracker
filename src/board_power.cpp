@@ -34,9 +34,6 @@ esp_err_t init() {
   // while the board sleeps.
   ESP_RETURN_ON_ERROR(output(ANTENNA_SELECT_PIN, 0), TAG, "antenna select failed");
   ESP_RETURN_ON_ERROR(output(RF_SWITCH_POWER_PIN, 0), TAG, "RF switch power failed");
-  ESP_RETURN_ON_ERROR(output(LED_PIN, 1), TAG, "LED init failed");
-  // Keep the LED pin as it is through light sleep, which blink_led uses.
-  gpio_sleep_sel_dis(LED_PIN);
   initialised = true;
   return ESP_OK;
 }
@@ -48,11 +45,6 @@ esp_err_t setEpdPower(bool) { return ESP_OK; }
 bool canSwitchOff() { return false; }
 
 esp_err_t setBatteryHold(bool) { return ESP_ERR_NOT_SUPPORTED; }
-
-esp_err_t setLed(bool on) {
-  ESP_RETURN_ON_FALSE(initialised, ESP_ERR_INVALID_STATE, TAG, "init() not called");
-  return gpio_set_level(LED_PIN, on ? 0 : 1);  // lit when low
-}
 
 i2c_master_bus_handle_t i2cBus() { return nullptr; }
 
@@ -135,12 +127,6 @@ bool canSwitchOff() { return true; }
 esp_err_t setBatteryHold(bool on) {
   ESP_RETURN_ON_FALSE(expander != nullptr, ESP_ERR_INVALID_STATE, TAG, "init() not called");
   return setOutput(EXIO_BATTERY_HOLD, on);
-}
-
-esp_err_t setLed(bool on) {
-  ESP_RETURN_ON_FALSE(expander != nullptr, ESP_ERR_INVALID_STATE, TAG, "init() not called");
-  // The LED is wired from 3.3V into the expander pin, so low turns it on.
-  return setOutput(EXIO_LED, !on);
 }
 
 i2c_master_bus_handle_t i2cBus() { return bus; }

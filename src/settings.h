@@ -16,7 +16,7 @@ struct Settings {
   double latitude;
   double longitude;
   int binNightHour;
-  bool binNightLed;
+  bool unusedBinNightLed;  // was the bin night LED blink; kept so saved settings keep their layout
   int lowBatteryPercent;  // MIN_LOW_BATTERY_PERCENT to MAX_LOW_BATTERY_PERCENT
   bool displayFlip;
   bool displayDithering;
@@ -26,9 +26,9 @@ struct Settings {
   bool autoUpdate;
 };
 
-// The low battery reminder can't be set below this: the board switches itself
-// off at 3.5V (about 5%) to protect the cell, so a lower reminder would give
-// little or no warning first.
+// The low battery warning can't be set below this: the board switches itself
+// off at 3.5V (about 5%) to protect the cell, so a lower warning would come
+// too late to be useful.
 constexpr int MIN_LOW_BATTERY_PERCENT = 10;
 constexpr int MAX_LOW_BATTERY_PERCENT = 50;
 

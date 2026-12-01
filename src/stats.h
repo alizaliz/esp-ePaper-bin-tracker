@@ -21,8 +21,7 @@ void recordWifi(const Date& today, int milliseconds);
 // Ends the current wake's record: counts the wake and its working time (not
 // time spent staying awake for a computer). Saves to flash when the day
 // changes, or when `save` is set. Pass save for full refreshes (a few a day),
-// so a restart loses little; the low battery blink wakes, every 10 minutes,
-// don't save.
+// so a restart loses little; the hourly battery checks near empty don't save.
 void endWake(const Date& today, uint32_t awake_ms, bool save);
 
 // Saves today's totals so far and returns the log, oldest first:

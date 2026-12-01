@@ -3,7 +3,7 @@
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 
-// Board-level power and LED control. On the Waveshare board this goes
+// Board-level power control. On the Waveshare board this goes
 // through the TCA9554 I/O expander on the I2C bus; on the XIAO ESP32C6 it's
 // plain GPIOs, and there's no panel power switch or battery hold.
 namespace board_power {
@@ -25,9 +25,6 @@ bool canSwitchOff();
 // it's running from the battery; on USB power it keeps running. Returns
 // ESP_ERR_NOT_SUPPORTED where there's no hold (see canSwitchOff).
 esp_err_t setBatteryHold(bool on);
-
-// Switches the status LED on or off.
-esp_err_t setLed(bool on);
 
 // The board's shared I2C bus, or nullptr before init() or on boards without
 // one.

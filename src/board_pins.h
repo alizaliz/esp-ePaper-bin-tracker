@@ -31,7 +31,7 @@
 #define PWR_BUTTON_PIN GPIO_NUM_1  // D1
 #define PWR_BUTTON_INTERNAL_PULLUP 1
 
-// User LED, lit when driven low
+// User LED, lit when driven low. Not used by the firmware.
 #define LED_PIN GPIO_NUM_15
 
 // RF switch: GPIO3 low powers it, GPIO14 picks the antenna (low = the
@@ -75,7 +75,7 @@
 #define TCA9554_I2C_ADDRESS 0x20
 #define EXIO_EPD_POWER 0
 #define EXIO_AUDIO_POWER 1  // audio codec, microphone and their 3.3V regulator
-#define EXIO_LED 4  // green LED, active low
+#define EXIO_LED 4  // green LED, active low. Not used by the firmware.
 #define EXIO_BATTERY_HOLD 5
 
 // Battery divider (2 x 200kΩ) on GPIO0, ADC1 channel 0

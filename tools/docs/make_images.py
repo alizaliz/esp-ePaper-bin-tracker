@@ -143,7 +143,6 @@ def build_diagram():
     parts.append(f'<text x="40" y="{panel}" class="h">On the board</text>')
     parts.append(f'<line x1="40" y1="{panel + 12}" x2="920" y2="{panel + 12}" class="rule"/>')
     items = [
-        ("led", "Green LED", ["Slow blink on bin night;", "double-blink below", "10% battery"]),
         ("pwr", "PWR button", ["Press to restart and", "refresh; powers on", "from battery"]),
         ("boot", "BOOT button", ["Hold while powering on", "for download mode"]),
         ("usb", "USB-C", ["Power, charging,", "flashing and settings"]),

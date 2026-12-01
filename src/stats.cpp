@@ -42,6 +42,13 @@ bool sameDay(const DayStats& d, const Date& date) {
   return d.year == date.year && d.month == date.month && d.day == date.day;
 }
 
+bool sameDay(const DayStats& a, const DayStats& b) {
+  return a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+// Sorts days into calendar order.
+uint32_t dayNumber(const DayStats& d) { return d.year * 10000u + d.month * 100u + d.day; }
+
 bool hasData(const DayStats& d) { return d.year != 0 && (d.wakes || d.millivolts); }
 
 // Adds the pending totals into the saved log and clears them.
@@ -51,19 +58,23 @@ void flush() {
   if (storage::load(KEY, &log, sizeof(log)) != ESP_OK || log.count > MAX_DAYS) {
     memset(&log, 0, sizeof(log));
   }
+  // Usually today is the last row, but a clock sync can step the clock back
+  // across midnight, so look for the day anywhere in the log.
   DayStats* entry = nullptr;
-  if (log.count > 0) {
-    DayStats& last = log.days[log.count - 1];
-    if (last.year == pending.year && last.month == pending.month && last.day == pending.day) {
-      entry = &last;
-    }
+  for (uint32_t i = 0; i < log.count; ++i) {
+    if (sameDay(log.days[i], pending)) entry = &log.days[i];
   }
   if (entry == nullptr) {
     if (log.count == MAX_DAYS) {
       memmove(&log.days[0], &log.days[1], sizeof(DayStats) * (MAX_DAYS - 1));
       log.count--;
     }
-    entry = &log.days[log.count++];
+    // Insert in date order: after the last row that's earlier.
+    uint32_t at = log.count;
+    while (at > 0 && dayNumber(log.days[at - 1]) > dayNumber(pending)) --at;
+    memmove(&log.days[at + 1], &log.days[at], sizeof(DayStats) * (log.count - at));
+    log.count++;
+    entry = &log.days[at];
     *entry = {};
     entry->year = pending.year;
     entry->month = pending.month;

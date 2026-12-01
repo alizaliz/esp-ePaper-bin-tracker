@@ -13,7 +13,7 @@ It runs on the [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.co
 - Binny, a doodled mascot whose face changes with the day
 - The midday weather forecast
 - Keeps working through Wi-Fi outages
-- Blinks its LED, and later shows a "charge me" screen, when the battery runs low
+- Warns on screen when the battery runs low, and switches itself off behind a "charge me" screen when it's flat
 - Updates its own firmware from this project's releases
 
 ## Contents
@@ -21,7 +21,7 @@ It runs on the [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.co
 | Section | What's in it |
 | --- | --- |
 | [Quick start](#quick-start) | What you need, flashing, settings, checking it works, troubleshooting |
-| [Using it](#using-it) | The screens, the LED and buttons, the daily routine |
+| [Using it](#using-it) | The screens, buttons and daily routine |
 | [How it works](#how-it-works) | Firmware updates, data sources, battery and power |
 | [Battery life](#battery-life) | Measurements from the Waveshare board |
 | [Version 2 hardware](#version-2-hardware) | XIAO ESP32C6 parts list, wiring and build |
@@ -71,8 +71,7 @@ The firmware has no personal details built in; you add them in the next step.
 | Midday forecast | on | Off shows the onboard sensor's indoor temperature instead |
 | Latitude and longitude | central Auckland | Location for the weather |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
-| Blink the LED at TONIGHT | on | |
-| Low battery reminder | 10% | The LED double-blinks below this. 10–50%: it can't go lower, because the board switches off at 3.5V (about 5%). |
+| Low battery warning | 10% | The screen shows the low battery icon below this. 10–50%: it can't go lower, because the board switches off at 3.5V (about 5%). |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: the drawings are already black and white, so it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -123,7 +122,7 @@ While a computer is connected the board stays awake. On a battery or a USB charg
 | Out of date | Low battery | Several problems | Battery flat |
 | :---: | :---: | :---: | :---: |
 | ![Schedule out of date](docs/images/screen_stale.png) | ![Low battery](docs/images/screen_low_battery.png) | ![Offline, low battery and out of date](docs/images/screen_offline.png) | ![Battery flat](docs/images/screen_charge.png) |
-| The dates may be old | The LED blinks too | Offline, low battery, out of date, no forecast | Left up while the board is off |
+| The dates may be old | Below 10% by default | Offline, low battery, out of date, no forecast | Left up while the board is off |
 
 | Part | What it shows |
 | --- | --- |
@@ -133,13 +132,11 @@ While a computer is connected the board stays awake. On a battery or a USB charg
 | **Status icons** | Only when something needs attention: no Wi-Fi, low battery, or dates that may be old. |
 | **Last known** | Replaces the day when the pickup has passed, the last fetch was over 48 hours ago, or the board lost power and couldn't get online. |
 
-### LED and buttons
+### Buttons and LEDs
 
 | | |
 | --- | --- |
-| **Green LED, slow blink** | Bin night: put the bins out |
-| **Green LED, double-blink** | Battery below the low battery level (10% by default). Stops above that level plus 5%. |
-| **Red LED** | Charging (controlled by the charger, not the firmware) |
+| **Red LED** | Charging (controlled by the charger, not the firmware). The firmware doesn't use the LEDs: the screen shows everything. |
 | **PWR** | Restart and refresh now. On battery, also turns the board on. |
 | **BOOT** | Hold while powering on to enter download mode for flashing |
 
@@ -150,11 +147,10 @@ The board spends almost all its time in deep sleep. The e-paper keeps its image 
 | When | What happens |
 | --- | --- |
 | **00:05** every night | Full refresh: Wi-Fi, clock, schedule, weather, update check, redraw. About 12–18 seconds. |
-| **18:00** the evening before a pickup | Full refresh showing `TONIGHT`, and the LED blinks for 10 seconds |
+| **18:00** the evening before a pickup | Full refresh showing `TONIGHT` |
 | PWR, power on or reset | Full refresh straight away |
 | After a failed refresh | Retry hourly, up to three times |
 | Every hour, below 3.7V (about 30%) | Read the battery only, so the cutoff isn't missed |
-| Every 10 minutes, below the low battery level | Double-blink the LED for 10 seconds |
 | Below 3.5V | Show "Battery flat, CHARGE" and switch off |
 
 A wake that runs over 90 seconds (for example, a hung network request) is cut short and retried in an hour.
@@ -191,7 +187,6 @@ Each night, after fetching the schedule, the board checks this project's [latest
 - **Battery reading:** a 1:2 divider on GPIO0, converted to a percentage with a LiPo discharge curve. Readings while charging run high; with no battery, it reads full.
 - **Cutoff:** below 3.5V (about 5% left), the board draws the "Battery flat, CHARGE" screen and releases its battery hold, which switches it off completely. Only the divider still draws current, about 10µA. PWR or USB power turns it back on. If it's still running two seconds after releasing the hold, it must be on USB, so it latches the hold again and carries on while it charges.
 - **Hourly checks near empty:** below 3.7V the board also wakes every hour just to read the battery. Near empty the voltage can fall from 3.6V to 3V within a day, so a daily check alone can miss the cutoff, as happened on 23 November.
-- **Low battery blinks** use light sleep between flashes, so they cost little.
 - **Panel power** is switched on only while the screen is redrawn. The audio circuits are held off.
 - **Clock drift:** the sleep clock runs about 4.5 minutes a day fast. Each time sync measures the drift, and the board stretches its sleeps to match. Each sync logs `Clock corrected by ...`.
 - **USB:** deep sleep turns off USB, so a sleeping board can't be flashed or configured. Turn off **Stay awake on USB** to test real sleep while plugged in. Chargers and power banks don't count as a computer.
@@ -222,7 +217,8 @@ So 99% of the battery goes while the board is asleep, almost all of it to the ho
 **Findings from the last discharge (v1.4.5):**
 
 - **The cutoff works.** On 30 November a battery check read 3.50V, and the board drew the "Battery flat, CHARGE" screen and switched off. Back on USB, it read 3.73V while charging and refreshed normally.
-- **The low battery blinks are costly.** On its last day the board woke 67 times (every 10 minutes to blink, plus the hourly checks) and spent 9.6 minutes awake, against about 15 seconds on a normal day, just when the battery has least to spare.
+- **The low battery blinks were costly.** On its last day the board woke 67 times (every 10 minutes to blink, plus the hourly checks) and spent 9.6 minutes awake, against about 15 seconds on a normal day, just when the battery had least to spare. The screen already shows a low battery icon, so v1.4.6 drops the blinks, including the bin night one.
+- **Some days were logged twice.** A reflash cleared the clock drift correction, so the next nightly wake came a few minutes early, before midnight, and the clock sync then stepped it back a day. v1.4.6 keeps the correction in flash and merges each reading into its day's row.
 
 ## Version 2 hardware
 
@@ -355,7 +351,7 @@ The preview uses the firmware's own layout code, fonts and drawings. It renders 
 
 [Specs, pinout and schematic](https://docs.waveshare.com/ESP32-C6-ePaper-1.54), and [examples](https://github.com/waveshareteam/ESP32-C6-ePaper-1.54).
 
-- Panel power is on I/O expander pin EXIO0, the battery hold on EXIO5 and the green LED on EXIO4 (active low). The expander is never reset, because that would briefly release the battery hold.
+- Panel power is on I/O expander pin EXIO0, the battery hold on EXIO5 and the green LED on EXIO4 (active low, unused). The expander is never reset, because that would briefly release the battery hold.
 - PWR (GPIO2) can wake the chip from deep sleep; BOOT (GPIO9) can't.
 - ESP-IDF through PlatformIO, not Arduino. `dependencies.lock` pins LVGL and cJSON.
 

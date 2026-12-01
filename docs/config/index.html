@@ -224,9 +224,8 @@
           <label for="binNightHour">Show TONIGHT from</label>
           <select id="binNightHour"></select>
           <div class="hint">On the evening before a pickup.</div>
-          <label class="check"><input type="checkbox" id="binNightLed"> Blink the LED at the TONIGHT reminder</label>
           <div class="with-tip">
-            <label for="lowBatteryPercent">Low battery reminder</label>
+            <label for="lowBatteryPercent">Low battery warning</label>
             <span class="tip" tabindex="0" role="note" id="lowBatteryTip">i</span>
           </div>
           <div class="battery">
@@ -287,7 +286,7 @@ const MARKER = "@@CFG ";
 const ESPRESSIF_USB_VENDOR = 0x303a;
 
 const $ = (id) => document.getElementById(id);
-const BOOL_FIELDS = ["useOnlineWeather", "binNightLed", "displayFlip", "displayDithering", "stayAwakeOnUsb", "autoUpdate"];
+const BOOL_FIELDS = ["useOnlineWeather", "displayFlip", "displayDithering", "stayAwakeOnUsb", "autoUpdate"];
 const NUMBER_FIELDS = ["latitude", "longitude", "lowBatteryPercent", "temperatureOffsetC", "refreshIntervalHours"];
 const TEXT_FIELDS = ["wifiSsid", "councilAddressId"];
 
@@ -552,8 +551,8 @@ function updateBatterySlider() {
   box.style.setProperty("--level", levelColour(value));
   slider.style.setProperty("--pct", `${((value - min) / (max - min)) * 100}%`);
   $("lowBatteryValue").textContent = `${value}%`;
-  const tip = `The LED blinks below ${value}% and stops above ${value + 5}%. At about 5% the board `
-    + "shows a charge screen and switches off to protect the battery.";
+  const tip = `The screen shows a low battery icon below ${value}%, until it's back above ${value + 5}%. `
+    + "At about 5% the board shows a charge screen and switches off to protect the battery.";
   $("lowBatteryTip").dataset.tip = tip;
   $("lowBatteryTip").setAttribute("aria-label", tip);
 }

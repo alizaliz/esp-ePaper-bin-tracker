@@ -49,7 +49,6 @@ static const int MAX_RETRIES = 3;
 // the board forced into deep sleep, so it can't drain the battery.
 static const int MAX_AWAKE_S = 90;
 
-static const int LED_BLINK_DURATION_S = 10;
 
 // Firmware updates: checked at most this often, and only with enough charge
 // for the download, which keeps the radio on for up to a minute.
@@ -60,8 +59,6 @@ static const int UPDATE_MAX_AWAKE_S = 5 * 60;
 // A schedule older than this is shown as possibly out of date.
 static const int STALE_AFTER_S = 48 * 60 * 60;
 
-// While the battery is low, wake this often to blink the LED.
-static const int LOW_BATTERY_BLINK_INTERVAL_S = 10 * 60;
 // Below this, the board leaves a "charge me" screen up and switches itself
 // off, so the cell isn't run down far enough to harm it. A resting LiPo at
 // 3.5V has about 5% left: enough margin that the Wi-Fi current of the next
@@ -97,7 +94,7 @@ RTC_DATA_ATTR static Schedule last_schedule = {};
 static const char* SCHEDULE_KEY = "schedule_v1";
 
 // When the next full refresh (Wi-Fi, fetch, redraw) is due, as a time()
-// value. Wakes in between only read the battery and blink the LED.
+// value. Wakes in between only read the battery.
 RTC_DATA_ATTR static time_t next_refresh = 0;
 RTC_DATA_ATTR static bool battery_low = false;
 // The last battery reading, in millivolts (0 if unknown).
@@ -113,8 +110,11 @@ RTC_DATA_ATTR static time_t last_update_check = 0;
 // measured at each clock sync. The chip's sleep clock is an RC oscillator
 // that can be several minutes a day out, so a board that wakes at "00:05"
 // could really wake before midnight. Sleeps are lengthened or shortened to
-// match. Cleared by power loss, like the clock itself.
+// match. Also saved in flash, so it survives power loss and reflashing:
+// without it, the first wake afterwards can come minutes early, before
+// midnight.
 RTC_DATA_ATTR static float clock_drift = 0;
+static const char* CLOCK_DRIFT_KEY = "clock_drift";
 RTC_DATA_ATTR static time_t last_clock_sync = 0;
 
 static esp_timer_handle_t awake_cap_timer = nullptr;
@@ -367,9 +367,6 @@ static void stay_awake_while_usb_connected(void) {
 static void enter_deep_sleep(void) {
   const time_t now = time(nullptr);
   int64_t sleep_s = next_refresh > now ? next_refresh - now : 60;
-  if (battery_low && sleep_s > LOW_BATTERY_BLINK_INTERVAL_S) {
-    sleep_s = LOW_BATTERY_BLINK_INTERVAL_S;
-  }
   if (last_battery_mv > 0 && last_battery_mv < BATTERY_WATCH_MV &&
       sleep_s > BATTERY_WATCH_INTERVAL_S) {
     sleep_s = BATTERY_WATCH_INTERVAL_S;
@@ -392,7 +389,8 @@ static void enter_deep_sleep(void) {
   esp_deep_sleep_start();
 }
 
-// Reads the battery and updates battery_low, with 5% hysteresis so it doesn't
+// Reads the battery and updates battery_low (shown on screen as the low
+// battery icon and a sleepy Binny), with 5% hysteresis so it doesn't
 // flip back and forth around the threshold. Returns the charge, or -1, and
 // sets millivolts (0 if the read failed).
 static int check_battery(int& millivolts) {
@@ -483,41 +481,6 @@ static void power_off_if_battery_flat(int millivolts) {
   // Still running, so the board is on USB power.
   board_power::setBatteryHold(true);
   printf("Still powered, so USB must be connected: carrying on while it charges\n");
-}
-
-// One second of LED blinking: on/off steps with their lengths. The board only
-// has one LED the firmware can drive (the red one belongs to the charger), so
-// the two reminders are told apart by pattern.
-struct BlinkStep {
-  bool on;
-  int ms;
-};
-// Bin night: a slow, even blink.
-static const BlinkStep BIN_NIGHT_BLINK[] = {{true, 500}, {false, 500}};
-// Low battery: two quick flashes, then a pause.
-static const BlinkStep LOW_BATTERY_BLINK[] = {
-    {true, 150}, {false, 150}, {true, 150}, {false, 550}};
-
-// Blinks the green LED with a one-second pattern, repeated for
-// LED_BLINK_DURATION_S. Light sleep between steps keeps the cost of these
-// wakes down; the expander holds the LED state meanwhile. Light sleep drops
-// USB, so plain delays are used while a computer is connected.
-template <size_t N>
-static void blink_led(const char* reason, const BlinkStep (&pattern)[N]) {
-  printf("%s: blinking the LED\n", reason);
-  const bool usb = usb_serial_jtag_is_connected();
-  for (int second = 0; second < LED_BLINK_DURATION_S; ++second) {
-    for (const BlinkStep& step : pattern) {
-      board_power::setLed(step.on);
-      if (usb) {
-        vTaskDelay(pdMS_TO_TICKS(step.ms));
-      } else {
-        esp_sleep_enable_timer_wakeup((uint64_t)step.ms * 1000);
-        esp_light_sleep_start();
-      }
-    }
-  }
-  board_power::setLed(false);
 }
 
 // Onboard SHTC3 sensor (Waveshare board only). Read straight after waking, before Wi-Fi and the
@@ -616,12 +579,12 @@ static bool schedule_is_stale(void) {
   return fetched > 1735689600 && time(nullptr) - fetched > STALE_AFTER_S;
 }
 
-// Redraws the screen. Returns true if it shows the bin night reminder.
-static bool refresh_display(bool online, const weather::Midday& forecast,
+// Redraws the screen.
+static void refresh_display(bool online, const weather::Midday& forecast,
                             const IndoorReading& indoor) {
   if (!last_schedule.valid) {
     printf("No schedule yet; leaving the display unchanged\n");
-    return false;
+    return;
   }
 
   BinScreenData data;
@@ -650,7 +613,6 @@ static bool refresh_display(bool online, const weather::Midday& forecast,
   if (display().show(data) != ESP_OK) {
     printf("Failed to update the display\n");
   }
-  return data.isTonight;
 }
 
 // Checks for and installs a firmware update, at most once every
@@ -678,8 +640,8 @@ static void maybe_update_firmware(int battery_pct) {
 }
 
 // Reads the sensor, goes online for the clock, weather and schedule, and
-// redraws the screen. Returns true if it shows the bin night reminder.
-static bool full_refresh(int battery_pct) {
+// redraws the screen.
+static void full_refresh(int battery_pct) {
   // Time each phase for the log, to see where a wake's time (and battery)
   // goes.
   int64_t mark = esp_timer_get_time();
@@ -724,6 +686,7 @@ static bool full_refresh(int battery_pct) {
         const double drift = -correction_s / elapsed_s;  // positive: the clock ran fast
         if (fabs(drift) < 0.02) {
           clock_drift = (float)drift;
+          storage::save(CLOCK_DRIFT_KEY, &clock_drift, sizeof(clock_drift));
           printf("Sleep clock drift: %+.0f ppm\n", drift * 1e6);
         }
       }
@@ -766,7 +729,7 @@ static bool full_refresh(int battery_pct) {
   if (!forecast.valid && settings::get().useOnlineWeather) forecast = cached_midday();
 
   lap();
-  const bool tonight = refresh_display(online, forecast, sensor);
+  refresh_display(online, forecast, sensor);
   const int display_ms = lap();
   printf("Timing (ms): Wi-Fi %d, clock %d, weather %d, schedule %d, update check %d, display %d\n",
          wifi_ms, clock_ms, weather_ms, schedule_ms, update_ms, display_ms);
@@ -781,7 +744,6 @@ static bool full_refresh(int battery_pct) {
   localtime_r(&next_refresh, &next);
   printf("Next refresh at %04d-%02d-%02d %02d:%02d\n", next.tm_year + 1900, next.tm_mon + 1,
          next.tm_mday, next.tm_hour, next.tm_min);
-  return tonight;
 }
 
 extern "C" void app_main(void) {
@@ -805,8 +767,11 @@ extern "C" void app_main(void) {
   }
   settings::load();
   config_service::start();
-  // RTC memory is cleared by power loss and reflashing; fall back to the copy
-  // in flash.
+  // RTC memory is cleared by power loss and reflashing; fall back to the
+  // copies in flash.
+  if (clock_drift == 0) {
+    storage::load(CLOCK_DRIFT_KEY, &clock_drift, sizeof(clock_drift));
+  }
   if (!last_schedule.valid) {
     Schedule saved;
     if (storage::load(SCHEDULE_KEY, &saved, sizeof(saved)) == ESP_OK && saved.valid) {
@@ -827,20 +792,14 @@ extern "C" void app_main(void) {
   const int battery_pct = check_battery(battery_mv);
   power_off_if_battery_flat(battery_mv);
 
-  // A timer wake before the refresh is due only blinks the low battery LED.
-  // Any other wake (PWR button, power on, reset, flashing) always refreshes.
+  // A timer wake before the refresh is due only reads the battery (the hourly
+  // checks near empty, above). Any other wake (PWR button, power on, reset,
+  // flashing) always refreshes.
   const bool timer_wake = esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_TIMER);
-  bool tonight = false;
   bool refreshed = false;
   if (!timer_wake || time(nullptr) >= next_refresh) {
-    tonight = full_refresh(battery_pct);
+    full_refresh(battery_pct);
     refreshed = true;
-  }
-
-  if (battery_low) {
-    blink_led("Battery low", LOW_BATTERY_BLINK);
-  } else if (tonight && settings::get().binNightLed) {
-    blink_led("Bin night", BIN_NIGHT_BLINK);
   }
 
   // Log this wake's working time, before any time spent staying awake for a

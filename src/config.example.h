@@ -30,9 +30,6 @@
 // time) and shows TONIGHT as a reminder to put the bins out.
 #define BIN_NIGHT_HOUR 18
 
-// 1: also blink the green LED for 10 seconds at the bin night wake.
-#define BIN_NIGHT_LED 1
-
 // The device wakes just after midnight each day once its clock has been set.
 // If the clock has never been set (no Wi-Fi time sync yet), it sleeps for this
 // many hours instead.
@@ -64,8 +61,7 @@
 // deep sleep while plugged in. Chargers and power banks never keep it awake.
 #define STAY_AWAKE_ON_USB 1
 
-// Below this charge (%), the green LED blinks for 10 seconds every 10 minutes
-// as a reminder to charge. It stops once the charge is back above
-// LOW_BATTERY_PERCENT + 5. 10 to 50; the board switches itself off at 3.5V
-// (about 5%) to protect the battery.
+// Below this charge (%), the screen shows the low battery icon and a sleepy
+// Binny, until the charge is back above LOW_BATTERY_PERCENT + 5. 10 to 50;
+// the board switches itself off at 3.5V (about 5%) to protect the battery.
 #define LOW_BATTERY_PERCENT 10

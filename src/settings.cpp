@@ -55,7 +55,6 @@ Settings defaults() {
   s.latitude = WEATHER_LATITUDE;
   s.longitude = WEATHER_LONGITUDE;
   s.binNightHour = BIN_NIGHT_HOUR;
-  s.binNightLed = BIN_NIGHT_LED;
   s.lowBatteryPercent = LOW_BATTERY_PERCENT;
   s.displayFlip = DISPLAY_FLIP;
   s.displayDithering = DISPLAY_DITHERING;
@@ -84,7 +83,7 @@ std::string validate(const Settings& s) {
   }
   if (s.binNightHour < 0 || s.binNightHour > 23) return "Bin night hour must be 0 to 23";
   if (s.lowBatteryPercent < MIN_LOW_BATTERY_PERCENT || s.lowBatteryPercent > MAX_LOW_BATTERY_PERCENT) {
-    return "Low battery reminder must be " + std::to_string(MIN_LOW_BATTERY_PERCENT) + " to " +
+    return "Low battery warning must be " + std::to_string(MIN_LOW_BATTERY_PERCENT) + " to " +
            std::to_string(MAX_LOW_BATTERY_PERCENT) + "%";
   }
   if (!std::isfinite(s.temperatureOffsetC) || std::fabs(s.temperatureOffsetC) > 20) {
@@ -134,7 +133,6 @@ void load() {
     converted.latitude = old.latitude;
     converted.longitude = old.longitude;
     converted.binNightHour = old.binNightHour;
-    converted.binNightLed = old.binNightLed;
     converted.lowBatteryPercent = std::max<int>(old.lowBatteryPercent, MIN_LOW_BATTERY_PERCENT);
     converted.displayFlip = old.displayFlip;
     converted.displayDithering = old.displayDithering;
@@ -173,7 +171,6 @@ cJSON* toJson(const Settings& s) {
   cJSON_AddNumberToObject(json, "latitude", s.latitude);
   cJSON_AddNumberToObject(json, "longitude", s.longitude);
   cJSON_AddNumberToObject(json, "binNightHour", s.binNightHour);
-  cJSON_AddBoolToObject(json, "binNightLed", s.binNightLed);
   cJSON_AddNumberToObject(json, "lowBatteryPercent", s.lowBatteryPercent);
   cJSON_AddBoolToObject(json, "displayFlip", s.displayFlip);
   cJSON_AddBoolToObject(json, "displayDithering", s.displayDithering);
@@ -210,9 +207,9 @@ std::string applyJson(const cJSON* json, Settings& s) {
     bool* dest;
   };
   const BoolField bools[] = {
-      {"useOnlineWeather", &s.useOnlineWeather}, {"binNightLed", &s.binNightLed},
-      {"displayFlip", &s.displayFlip},           {"displayDithering", &s.displayDithering},
-      {"stayAwakeOnUsb", &s.stayAwakeOnUsb},     {"autoUpdate", &s.autoUpdate},
+      {"useOnlineWeather", &s.useOnlineWeather}, {"displayFlip", &s.displayFlip},
+      {"displayDithering", &s.displayDithering}, {"stayAwakeOnUsb", &s.stayAwakeOnUsb},
+      {"autoUpdate", &s.autoUpdate},
   };
   for (const BoolField& f : bools) {
     if ((item = cJSON_GetObjectItem(json, f.name)) != nullptr) {
