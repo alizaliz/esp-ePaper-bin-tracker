@@ -17,15 +17,18 @@ from pathlib import Path
 
 OUT = Path("docs/images/battery_log.svg")
 
-# Periods worth calling out: (first day, last day, label). Days are inclusive.
+# Periods worth calling out: (first day, last day, label, label row). Days are
+# inclusive. Close-together periods put their labels on different rows.
 PERIODS = [
-    ("2026-10-07", "2026-10-17", "On USB, kept charged"),
-    ("2026-10-27", "2026-10-31", "92% to 10% in 4 days"),
-    ("2026-11-12", "2026-11-17", "88% to empty in 5 days (v1.4.2)"),
+    ("2026-10-07", "2026-10-17", "On USB, kept charged", 0),
+    ("2026-10-27", "2026-10-31", "4 days (v1.4.1)", 0),
+    ("2026-11-12", "2026-11-17", "5 days, down to 3.0V (v1.4.2)", 0),
+    ("2026-11-20", "2026-11-23", "4 days, missed the cutoff (v1.4.4)", 1),
+    ("2026-11-26", "2026-11-30", "4½ days, cut off at 3.5V (v1.4.5)", 2),
 ]
 
 W, H = 960, 380
-LEFT, RIGHT, TOP, BOTTOM = 56, 24, 64, 44
+LEFT, RIGHT, TOP, BOTTOM = 56, 24, 100, 44
 
 
 def load(path):
@@ -51,11 +54,16 @@ def main():
 
     parts = []
     # Discharge periods: a light band behind the line, labelled at the top.
-    for start, end, label in PERIODS:
+    # A label that would run off the right edge is right-aligned instead.
+    for start, end, label, row in PERIODS:
         x0 = x(date.fromisoformat(start)) - 6
         x1 = x(date.fromisoformat(end)) + 6
         parts.append(f'<rect x="{x0:.1f}" y="{TOP}" width="{x1 - x0:.1f}" height="{plot_h}" class="band"/>')
-        parts.append(f'<text x="{(x0 + x1) / 2:.1f}" y="{TOP - 8}" text-anchor="middle" class="note">{label}</text>')
+        lx, anchor = (x0 + x1) / 2, "middle"
+        if lx + len(label) * 3.6 > W - RIGHT:
+            lx, anchor = x1, "end"
+        ly = TOP - 8 - row * 18
+        parts.append(f'<text x="{lx:.1f}" y="{ly}" text-anchor="{anchor}" class="note">{label}</text>')
     # Gridlines and y-axis ticks.
     for pct in (0, 25, 50, 75, 100):
         parts.append(f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{y(pct):.1f}" y2="{y(pct):.1f}" '
