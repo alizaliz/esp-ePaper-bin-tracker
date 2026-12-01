@@ -4,10 +4,10 @@
 Run tools/preview/run.sh first, then this script, from the repo root:
     python3 tools/docs/make_images.py
 
-Copies a few screen previews and generates diagram.svg, which labels the
-screen around the real renders: the main screen, the bottom of the screen
-when something's wrong, the mascot's moods, the weather icons, and the board's
-controls.
+Copies a few screen previews and generates two SVGs around the real renders:
+diagram.svg labels the screen (an ordinary day, and the bottom of the screen
+when something's wrong); gallery.svg shows Binny's moods and the weather
+icons. Both follow the reader's light or dark mode.
 Callout positions match src/ui/bin_screen.cpp; update them if the layout
 changes.
 """
@@ -96,8 +96,13 @@ def build_diagram():
     parts.append(f'<text x="{SCREEN_X + 200}" y="{top + strip_h * SCALE + 46}" text-anchor="middle" class="s">'
                  f'Icons appear only when needed. The bubble says "Last known" when the dates may be old.</text>')
 
+    return svg(parts, top + strip_h * SCALE + 70)
+
+
+def build_gallery():
+    parts = []
     # Moods.
-    moods_y = top + strip_h * SCALE + 110
+    moods_y = 40
     parts.append(f'<text x="40" y="{moods_y}" class="h">Binny\'s moods</text>')
     parts.append(f'<line x1="40" y1="{moods_y + 12}" x2="920" y2="{moods_y + 12}" class="rule"/>')
     size = 92  # 84px faces at 1.1x
@@ -106,6 +111,8 @@ def build_diagram():
         x0 = 480 - (len(faces) - 1) * step // 2
         for i, (name, title, sub) in enumerate(faces):
             cx = x0 + i * step
+            parts.append(f'<rect x="{cx - size // 2 - 4}" y="{y - 4}" width="{size + 8}" height="{size + 8}" '
+                         f'rx="12" class="tile"/>')
             parts.append(f'<svg x="{cx - size // 2}" y="{y}" width="{size}" height="{size}" viewBox="0 0 168 168">'
                          f'<image width="400" height="400" href="data:image/png;base64,{png("face_" + name)}"/></svg>')
             parts.append(label(cx, y + size + 22, title, sub, "middle"))
@@ -133,67 +140,37 @@ def build_diagram():
     for i, (name, title) in enumerate(icons):
         cx = 95 + i * 110
         y = weather_y + 32
+        parts.append(f'<rect x="{cx - iw // 2}" y="{y - 4}" width="{iw}" height="{ih + 8}" rx="12" class="tile"/>')
         parts.append(f'<svg x="{cx - iw // 2}" y="{y}" width="{iw}" height="{ih}" viewBox="0 0 168 140">'
                      f'<image width="400" height="400" href="data:image/png;base64,{png("weather_" + name)}"/></svg>')
         parts.append(f'<text x="{cx}" y="{y + ih + 22}" text-anchor="middle" class="s">{title}</text>')
 
-    # Board controls. Shows what each part does; the drawings aren't placed
-    # where the parts sit on the board.
-    panel = weather_y + 32 + ih + 100
-    parts.append(f'<text x="40" y="{panel}" class="h">On the board</text>')
-    parts.append(f'<line x1="40" y1="{panel + 12}" x2="920" y2="{panel + 12}" class="rule"/>')
-    items = [
-        ("pwr", "PWR button", ["Press to restart and", "refresh; powers on", "from battery"]),
-        ("boot", "BOOT button", ["Hold while powering on", "for download mode"]),
-        ("usb", "USB-C", ["Power, charging,", "flashing and settings"]),
-        ("bat", "Battery header", ["MX1.25, 3.7V lithium", "cell, charged over USB"]),
-    ]
-    for i, (kind, title, lines) in enumerate(items):
-        cx, cy = 96 + i * 176, panel + 62
-        parts.append(icon(kind, cx, cy))
-        parts.append(label(cx, cy + 50, title, "", "middle"))
-        for j, line in enumerate(lines):
-            parts.append(f'<text x="{cx}" y="{cy + 70 + j * 17}" text-anchor="middle" class="s">{line}</text>')
-    height = panel + 62 + 70 + 3 * 17 + 30
+    return svg(parts, weather_y + 32 + ih + 50)
 
+
+def svg(parts, height):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}">
 <style>
-  .t {{ font: 600 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }}
-  .s {{ font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }}
-  .h {{ font: 700 18px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }}
-  .l {{ stroke: #0969da; stroke-width: 1.5; }}
-  .d {{ fill: #0969da; }}
-  .rule {{ stroke: #d1d9e0; stroke-width: 1; }}
-  .bezel {{ fill: #e7e9ec; stroke: #9aa3ad; stroke-width: 2; }}
+  svg {{ --surface: #ffffff; --ink: #1f2328; --ink2: #59636e; --accent: #0969da; --rule: #d1d9e0;
+         --bezel: #e7e9ec; --bezel-edge: #9aa3ad; --tile: #ffffff; }}
+  @media (prefers-color-scheme: dark) {{
+    svg {{ --surface: #0d1117; --ink: #f0f6fc; --ink2: #9198a1; --accent: #4493f8; --rule: #3d444d;
+           --bezel: #262c36; --bezel-edge: #656c76; --tile: #f6f8fa; }}
+  }}
+  .t {{ font: 600 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }}
+  .s {{ font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink2); }}
+  .h {{ font: 700 18px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }}
+  .l {{ stroke: var(--accent); stroke-width: 1.5; }}
+  .d {{ fill: var(--accent); }}
+  .rule {{ stroke: var(--rule); stroke-width: 1; }}
+  .bezel {{ fill: var(--bezel); stroke: var(--bezel-edge); stroke-width: 2; }}
+  .tile {{ fill: var(--tile); }}
   image {{ image-rendering: pixelated; }}
 </style>
-<rect width="{WIDTH}" height="{height}" fill="#ffffff"/>
+<rect width="{WIDTH}" height="{height}" fill="var(--surface)"/>
 {"".join(parts)}
 </svg>
 '''
-
-
-def icon(kind, cx, cy):
-    """Simple drawings of the board parts. Not to scale or position."""
-    if kind == "led":
-        rays = "".join(
-            f'<line x1="{cx + dx * 22}" y1="{cy + dy * 22}" x2="{cx + dx * 30}" y2="{cy + dy * 30}" '
-            f'stroke="#1a7f37" stroke-width="2.5" stroke-linecap="round"/>'
-            for dx, dy in [(0, -1), (0.71, -0.71), (1, 0), (0.71, 0.71), (0, 1),
-                           (-0.71, 0.71), (-1, 0), (-0.71, -0.71)])
-        return (rays + f'<circle cx="{cx}" cy="{cy}" r="14" fill="#2da44e" stroke="#1a7f37" stroke-width="2"/>'
-                f'<circle cx="{cx - 4}" cy="{cy - 4}" r="4" fill="#aceebb"/>')
-    if kind in ("pwr", "boot"):
-        return (f'<rect x="{cx - 26}" y="{cy - 18}" width="52" height="36" rx="6" fill="#d0d7de" stroke="#6e7781" stroke-width="2"/>'
-                f'<circle cx="{cx}" cy="{cy}" r="11" fill="#424a53"/>')
-    if kind == "usb":
-        return (f'<rect x="{cx - 26}" y="{cy - 11}" width="52" height="22" rx="11" fill="#d0d7de" stroke="#6e7781" stroke-width="2"/>'
-                f'<rect x="{cx - 14}" y="{cy - 3}" width="28" height="6" rx="3" fill="#424a53"/>')
-    if kind == "bat":
-        return (f'<rect x="{cx - 24}" y="{cy - 13}" width="44" height="26" rx="4" fill="none" stroke="#424a53" stroke-width="3"/>'
-                f'<rect x="{cx + 20}" y="{cy - 6}" width="5" height="12" fill="#424a53"/>'
-                f'<rect x="{cx - 19}" y="{cy - 8}" width="24" height="16" fill="#424a53"/>')
-    raise ValueError(kind)
 
 
 def main():
@@ -203,7 +180,8 @@ def main():
     for name in PREVIEWS:
         shutil.copy(PREVIEW / f"{name}.png", OUT / f"screen_{name}.png")
     (OUT / "diagram.svg").write_text(build_diagram())
-    print(f"wrote {len(PREVIEWS)} previews and diagram.svg to {OUT}/")
+    (OUT / "gallery.svg").write_text(build_gallery())
+    print(f"wrote {len(PREVIEWS)} previews, diagram.svg and gallery.svg to {OUT}/")
 
 
 if __name__ == "__main__":

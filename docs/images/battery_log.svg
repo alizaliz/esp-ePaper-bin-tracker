@@ -2,9 +2,9 @@
 <title id="t">Battery level, Waveshare board</title>
 <desc id="d">Daily battery percentage from the board's own log, 2026-10-07 to 2026-12-01. Each full charge of the 500mAh battery lasted 4 to 5 days.</desc>
 <style>
-  svg { --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e1e0d9; --axis: #c3c2b7; --band: #f0efec; --series: #2a78d6; }
+  svg { --surface: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e1e0d9; --axis: #c3c2b7; --band: #f3f4f6; --series: #2a78d6; }
   @media (prefers-color-scheme: dark) {
-    svg { --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #2c2c2a; --axis: #383835; --band: #262624; --series: #3987e5; }
+    svg { --surface: #0d1117; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #21262d; --axis: #383835; --band: #161b22; --series: #3987e5; }
   }
   text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   .bg { fill: var(--surface); }

@@ -248,9 +248,9 @@ def main():
         add(f'<text x="{kx + 38}" y="{y}" class="sub">{name}</text>')
 
     css = """
-  svg { --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --edge: #c3c2b7; }
+  svg { --surface: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --edge: #c3c2b7; }
   @media (prefers-color-scheme: dark) {
-    svg { --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --edge: #5b5a55; }
+    svg { --surface: #0d1117; --ink: #f0efec; --ink2: #c3c2b7; --edge: #5b5a55; }
   }
   text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
   .bg { fill: var(--surface); }
