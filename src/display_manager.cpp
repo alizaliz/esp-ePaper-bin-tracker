@@ -61,12 +61,12 @@ void DisplayManager::flush(lv_display_t* display, const lv_area_t* area, uint8_t
 
 esp_err_t DisplayManager::show(const BinScreenData& data) {
   ESP_RETURN_ON_ERROR(initLvgl(), TAG, "LVGL init failed");
-  return present(createBinScreen(data));
+  return present(createBinScreen(data, themes::at(settings::get().theme)));
 }
 
 esp_err_t DisplayManager::showChargeScreen() {
   ESP_RETURN_ON_ERROR(initLvgl(), TAG, "LVGL init failed");
-  return present(createChargeScreen());
+  return present(createChargeScreen(themes::at(settings::get().theme)));
 }
 
 esp_err_t DisplayManager::present(lv_obj_t* screen) {

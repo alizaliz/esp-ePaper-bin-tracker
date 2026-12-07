@@ -4,6 +4,7 @@
 
 #include "../collection_types.h"
 #include "../weather_types.h"
+#include "theme.h"
 
 // Everything shown on the main screen.
 struct BinScreenData {
@@ -26,14 +27,15 @@ struct BinScreenData {
   bool hasTemperature = false;
   int temperatureC = 0;
 
-  // Changes once a day (e.g. days since 1970), to vary the mascot's face on
-  // ordinary days. 0 if the date isn't known.
+  // Changes once a day (e.g. days since 1970), to vary the mascot's face.
+  // 0 if the date isn't known.
   int dayNumber = 0;
 };
 
-// Builds the main screen for a 200x200 display. Plain LVGL with no ESP-IDF
-// dependencies, so tools/preview can render it on a computer.
-lv_obj_t* createBinScreen(const BinScreenData& data);
+// Builds the main screen for a 200x200 display, in the given theme. Plain
+// LVGL with no ESP-IDF dependencies, so tools/preview can render it on a
+// computer.
+lv_obj_t* createBinScreen(const BinScreenData& data, const Theme& theme);
 
-// The screen left up when the board switches itself off with a flat battery.
-lv_obj_t* createChargeScreen();
+// The screen left up when the battery is flat.
+lv_obj_t* createChargeScreen(const Theme& theme);

@@ -196,6 +196,13 @@
         </div>
       </div>
 
+      <div class="card" id="themeCard" hidden>
+        <h2>Look</h2>
+        <label for="theme">Theme</label>
+        <select id="theme"></select>
+        <div class="hint">The art and lettering on the screen. Changes after the restart.</div>
+      </div>
+
       <fieldset id="firmwareFields" disabled>
         <div class="card">
           <h2>Firmware</h2>
@@ -446,6 +453,7 @@ async function loadSettings() {
   for (const f of NUMBER_FIELDS) $(f).value = s[f] ?? "";
   for (const f of BOOL_FIELDS) $(f).checked = !!s[f];
   $("binNightHour").value = s.binNightHour;
+  showThemes(s.themes, s.theme);
   updateBatterySlider();
   $("wifiPassword").value = "";
   $("passwordHint").textContent = s.wifiPasswordSet
@@ -559,12 +567,27 @@ function updateBatterySlider() {
 $("lowBatteryPercent").addEventListener("input", updateBatterySlider);
 updateBatterySlider();
 
+// Firmware without themes sends no list, so the choice stays hidden.
+function showThemes(themes, current) {
+  const select = $("theme");
+  select.replaceChildren();
+  for (const t of themes ?? []) {
+    const option = document.createElement("option");
+    option.value = t.key;
+    option.textContent = t.name;
+    select.append(option);
+  }
+  select.value = current ?? "";
+  $("themeCard").hidden = !themes?.length;
+}
+
 function collectSettings() {
   const s = {};
   for (const f of TEXT_FIELDS) s[f] = $(f).value.trim();
   for (const f of NUMBER_FIELDS) s[f] = Number($(f).value);
   for (const f of BOOL_FIELDS) s[f] = $(f).checked;
   s.binNightHour = Number($("binNightHour").value);
+  if (!$("themeCard").hidden) s.theme = $("theme").value;
   if ($("wifiPassword").value) s.wifiPassword = $("wifiPassword").value;
   return s;
 }

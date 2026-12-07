@@ -3,25 +3,21 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "doodles.h"
-#include "fonts.h"
-
 namespace {
 
-// Layout, top to bottom: a hand-drawn speech bubble with the pickup day and
-// the bins going out, then Binny "saying" it, with the midday forecast beside
-// it. Everything is a pen doodle or handwriting.
+// Layout, top to bottom: a speech bubble with the pickup day and the bins
+// going out, then the mascot "saying" it, with the midday forecast beside it.
+// The theme supplies the art, lettering and wording.
 constexpr int BUBBLE_X = 8, BUBBLE_Y = 4;     // 184x108 image, tail included
 constexpr int CENTRE_X = BUBBLE_X + 92;       // centre of the bubble's body
 constexpr int BIN_STEP = 42;                  // between bin icons (34px)
 constexpr int MASCOT_X = 8, MASCOT_Y = 112;   // 84px image
 constexpr int WEATHER_X = 112, WEATHER_Y = 116;  // 84x70 image
-constexpr int STATUS_X = 90, STATUS_Y = 116, STATUS_STEP = 25;  // 22px icons, between Binny and the weather
+constexpr int STATUS_X = 90, STATUS_Y = 116, STATUS_STEP = 25;  // 22px icons, between the mascot and the weather
 
 const char* const DAYS[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
-lv_obj_t* addLabel(lv_obj_t* parent, const char* text, const lv_font_t* font,
-                   lv_color_t color = lv_color_black()) {
+lv_obj_t* addLabel(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_color_t color) {
   lv_obj_t* label = lv_label_create(parent);
   lv_label_set_text(label, text);
   lv_obj_set_style_text_font(label, font, 0);
@@ -29,10 +25,13 @@ lv_obj_t* addLabel(lv_obj_t* parent, const char* text, const lv_font_t* font,
   return label;
 }
 
-lv_obj_t* addImage(lv_obj_t* parent, const lv_image_dsc_t* src, int x, int y) {
+// Art is 1-bit with a transparent background, drawn in the given colour.
+lv_obj_t* addImage(lv_obj_t* parent, const lv_image_dsc_t* src, int x, int y, lv_color_t color) {
   lv_obj_t* image = lv_image_create(parent);
   lv_image_set_src(image, src);
   lv_obj_set_pos(image, x, y);
+  lv_obj_set_style_image_recolor(image, color, 0);
+  lv_obj_set_style_image_recolor_opa(image, LV_OPA_COVER, 0);
   return image;
 }
 
@@ -41,32 +40,44 @@ int widthOf(lv_obj_t* obj) {
   return lv_obj_get_width(obj);
 }
 
-// Height of capital letters above the baseline. Handwriting fonts leave a lot
-// of room above the capitals, so rows are stacked by their ink rather than
-// their line boxes. Roughly right for Gochi Hand.
-int capHeight(const lv_font_t* font) {
-  return (font->line_height - font->base_line) * 72 / 100;
+// Height of capital letters above the baseline. Display fonts often leave a
+// lot of room above the capitals, so rows are stacked by their ink rather
+// than their line boxes. The theme gives it as a share of the ascent, or
+// it's measured from "H" ("8" in digit-only fonts).
+int capHeight(const lv_font_t* font, const Theme& theme) {
+  const int ascent = font->line_height - font->base_line;
+  if (theme.capHeightPercent > 0) return ascent * theme.capHeightPercent / 100;
+  lv_font_glyph_dsc_t glyph;
+  if (lv_font_get_glyph_dsc(font, &glyph, 'H', 0) || lv_font_get_glyph_dsc(font, &glyph, '8', 0)) {
+    return glyph.box_h + glyph.ofs_y;
+  }
+  return ascent * 3 / 4;
+}
+
+// Puts a patch of paper behind a label, so it reads over lines and art.
+void addPatch(lv_obj_t* label, const Theme& theme, int padding, int radius) {
+  lv_obj_set_style_bg_color(label, theme.paper(), 0);
+  lv_obj_set_style_bg_opa(label, LV_OPA_COVER, 0);
+  lv_obj_set_style_pad_hor(label, padding, 0);
+  lv_obj_set_style_radius(label, radius, 0);
+}
+
+// The small line above the day, or on the bubble's border if the theme says.
+lv_obj_t* addIntro(lv_obj_t* screen, const char* text, const Theme& theme, lv_color_t color) {
+  lv_obj_t* label = addLabel(screen, text, theme.smallFont, color);
+  if (theme.introOnBorder) addPatch(label, theme, 4, 0);
+  return label;
 }
 
 // Places a line of text centred on centre_x with the top of its capitals at
 // cap_top. Returns the y just below the baseline.
-int placeText(lv_obj_t* label, int centre_x, int cap_top) {
+int placeText(lv_obj_t* label, const Theme& theme, int centre_x, int cap_top) {
   const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
   const int ascent = font->line_height - font->base_line;
-  lv_obj_set_pos(label, centre_x - widthOf(label) / 2, cap_top - (ascent - capHeight(font)));
-  return cap_top + capHeight(font);
+  const int cap = capHeight(font, theme);
+  lv_obj_set_pos(label, centre_x - widthOf(label) / 2, cap_top - (ascent - cap));
+  return cap_top + cap;
 }
-
-const lv_image_dsc_t* const ORDINARY_FACES[] = {
-    &doodle_face_happy,   &doodle_face_grin,  &doodle_face_wink,    &doodle_face_blush,
-    &doodle_face_whistle, &doodle_face_melty, &doodle_face_glasses, &doodle_face_hot,
-};
-constexpr int ORDINARY_COUNT = sizeof(ORDINARY_FACES) / sizeof(ORDINARY_FACES[0]);
-
-const lv_image_dsc_t* const TONIGHT_FACES[] = {&doodle_face_excited, &doodle_face_party,
-                                                &doodle_face_hearts};
-const lv_image_dsc_t* const TODAY_FACES[] = {&doodle_face_proud, &doodle_face_laugh,
-                                              &doodle_face_halo};
 
 // A well-mixed number for a day, so picks look random but the same day always
 // gets the same face and redraws agree.
@@ -78,88 +89,78 @@ uint32_t scramble(int day) {
 // An ordinary day's face, never the same as the day before. Each day steps on
 // from the previous one by a scrambled amount, replayed from day 0 (about
 // 20,000 steps, well under a millisecond).
-const lv_image_dsc_t* ordinaryFace(int day) {
+const lv_image_dsc_t* ordinaryFace(const Theme& theme, int day) {
+  const int count = static_cast<int>(theme.ordinaryCount);
+  if (count < 2) return theme.ordinary[0];
   int pick = 0;
   for (int d = 1; d <= day; ++d) {
-    pick = (pick + 1 + static_cast<int>(scramble(d) % (ORDINARY_COUNT - 1))) % ORDINARY_COUNT;
+    pick = (pick + 1 + static_cast<int>(scramble(d) % (count - 1))) % count;
   }
-  return ORDINARY_FACES[pick];
+  return theme.ordinary[pick];
 }
 
-template <size_t N>
-const lv_image_dsc_t* randomFace(const lv_image_dsc_t* const (&faces)[N], int day) {
-  return faces[scramble(day) % N];
+const lv_image_dsc_t* mascotFace(const BinScreenData& data, const Theme& theme) {
+  if (!data.wifiConnected || data.isStale) return theme.worried;
+  if (data.batteryLow) return theme.sleepy;
+  if (data.isTonight) return theme.tonight[scramble(data.dayNumber) % theme.tonightCount];
+  if (data.isToday) return theme.today[scramble(data.dayNumber) % theme.todayCount];
+  return ordinaryFace(theme, data.dayNumber);
 }
 
-const lv_image_dsc_t* mascotFace(const BinScreenData& data) {
-  if (!data.wifiConnected || data.isStale) return &doodle_face_worried;
-  if (data.batteryLow) return &doodle_face_sleepy;
-  if (data.isTonight) return randomFace(TONIGHT_FACES, data.dayNumber);
-  if (data.isToday) return randomFace(TODAY_FACES, data.dayNumber);
-  return ordinaryFace(data.dayNumber);
+const lv_image_dsc_t* weatherIcon(const Theme& theme, Sky sky) {
+  if (sky == Sky::Unknown) return nullptr;
+  const int index = static_cast<int>(sky) - static_cast<int>(Sky::Clear);
+  return index >= 0 && index < 8 ? theme.weather[index] : nullptr;
 }
 
-const lv_image_dsc_t* weatherIcon(Sky sky) {
-  switch (sky) {
-    case Sky::Clear: return &doodle_weather_clear;
-    case Sky::PartlyCloudy: return &doodle_weather_partly_cloudy;
-    case Sky::Cloudy: return &doodle_weather_cloudy;
-    case Sky::Fog: return &doodle_weather_fog;
-    case Sky::Drizzle: return &doodle_weather_drizzle;
-    case Sky::Rain: return &doodle_weather_rain;
-    case Sky::Snow: return &doodle_weather_snow;
-    case Sky::Thunder: return &doodle_weather_thunder;
-    default: return nullptr;
-  }
-}
-
-void addBubble(lv_obj_t* screen, const BinScreenData& data) {
+void addBubble(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) {
   const bool loud = data.isTonight || data.isToday;
-  const lv_color_t ink = loud ? lv_color_white() : lv_color_black();
-  addImage(screen, loud ? &doodle_bubble_loud : &doodle_bubble, BUBBLE_X, BUBBLE_Y);
+  // Text and bins in the loud bubble are cut out of its fill.
+  const lv_color_t ink = loud ? theme.paper() : theme.ink();
+  addImage(screen, loud ? theme.bubbleLoud : theme.bubble, BUBBLE_X, BUBBLE_Y, theme.ink());
+  const Theme::Spacing& space = theme.spacing;
 
   int bins_y;
   if (loud) {
-    lv_obj_t* word = addLabel(screen, data.isTonight ? "TONIGHT" : "TODAY", &font_hand_38, ink);
-    bins_y = placeText(word, CENTRE_X, BUBBLE_Y + 14) + 12;
+    lv_obj_t* word = addLabel(screen, data.isTonight ? theme.tonightWord : theme.todayWord, theme.loudFont, ink);
+    bins_y = placeText(word, theme, CENTRE_X, BUBBLE_Y + space.loudTop) + space.loudGap;
   } else {
     char day[12];
     snprintf(day, sizeof(day), "%s %d", DAYS[dayOfWeek(data.pickup)], data.pickup.day);
-    lv_obj_t* intro = addLabel(screen, data.isStale ? "Last known" : "Bins out", &font_hand_20, ink);
-    const int below = placeText(intro, CENTRE_X, BUBBLE_Y + 9);
-    bins_y = placeText(addLabel(screen, day, &font_hand_42, ink), CENTRE_X, below + 10) + 7;
+    lv_obj_t* intro = addIntro(screen, data.isStale ? theme.lastKnown : theme.binsOut, theme, ink);
+    const int below = placeText(intro, theme, CENTRE_X, BUBBLE_Y + space.introTop);
+    bins_y = placeText(addLabel(screen, day, theme.dayFont, ink), theme, CENTRE_X, below + space.introGap) +
+             space.dayGap;
   }
 
   // The bins going out, in a centred row.
   const lv_image_dsc_t* bins[3];
   int count = 0;
-  if (data.rubbish) bins[count++] = &doodle_bin_rubbish;
-  if (data.recycling) bins[count++] = &doodle_bin_recycling;
-  if (data.foodScraps) bins[count++] = &doodle_bin_food;
+  if (data.rubbish) bins[count++] = theme.bins[0];
+  if (data.recycling) bins[count++] = theme.bins[1];
+  if (data.foodScraps) bins[count++] = theme.bins[2];
   for (int i = 0; i < count; ++i) {
     const int centre = CENTRE_X + (2 * i - (count - 1)) * BIN_STEP / 2;
-    lv_obj_t* bin = addImage(screen, bins[i], centre - bins[i]->header.w / 2, bins_y);
-    lv_obj_set_style_image_recolor(bin, ink, 0);
-    lv_obj_set_style_image_recolor_opa(bin, LV_OPA_COVER, 0);
+    addImage(screen, bins[i], centre - bins[i]->header.w / 2, bins_y, ink);
   }
 }
 
-// Status icons, stacked in the gap between Binny and the weather, only when
-// something needs attention. Returns how many were drawn.
-int addStatus(lv_obj_t* screen, const BinScreenData& data) {
+// Status icons, stacked in the gap between the mascot and the weather, only
+// when something needs attention. Returns how many were drawn.
+int addStatus(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) {
   int count = 0;
   auto add = [&](const lv_image_dsc_t* icon) {
-    addImage(screen, icon, STATUS_X, STATUS_Y + count++ * STATUS_STEP);
+    addImage(screen, icon, STATUS_X, STATUS_Y + count++ * STATUS_STEP, theme.ink());
   };
-  if (!data.wifiConnected) add(&doodle_status_offline);
-  if (data.batteryLow) add(&doodle_status_battery);
-  if (data.isStale) add(&doodle_status_stale);
+  if (!data.wifiConnected) add(theme.offline);
+  if (data.batteryLow) add(theme.battery);
+  if (data.isStale) add(theme.stale);
   return count;
 }
 
 // The midday forecast: an icon with the temperature written small over its
 // lower left. Without a forecast, the indoor temperature, large.
-void addWeather(lv_obj_t* screen, const BinScreenData& data, int status_icons) {
+void addWeather(lv_obj_t* screen, const BinScreenData& data, const Theme& theme, int status_icons) {
   char temperature[12];
   if (data.hasTemperature) {
     snprintf(temperature, sizeof(temperature), "%d\xC2\xB0", std::clamp(data.temperatureC, -9, 99));
@@ -167,60 +168,57 @@ void addWeather(lv_obj_t* screen, const BinScreenData& data, int status_icons) {
     snprintf(temperature, sizeof(temperature), "--\xC2\xB0");
   }
 
-  const lv_image_dsc_t* icon = weatherIcon(data.sky);
+  const lv_image_dsc_t* icon = weatherIcon(theme, data.sky);
   if (icon == nullptr) {
     constexpr int centre = WEATHER_X + 42;
-    const int below = placeText(addLabel(screen, temperature, &font_hand_42), centre, WEATHER_Y + 12);
-    if (data.hasTemperature) placeText(addLabel(screen, "inside", &font_hand_20), centre, below + 10);
+    const int below = placeText(addLabel(screen, temperature, theme.dayFont, theme.ink()), theme, centre, WEATHER_Y + 12);
+    if (data.hasTemperature) {
+      placeText(addLabel(screen, theme.inside, theme.smallFont, theme.ink()), theme, centre, below + 10);
+    }
     return;
   }
 
-  addImage(screen, icon, WEATHER_X, WEATHER_Y);
-  // A white patch behind the text keeps it readable over the drawing.
-  lv_obj_t* label = addLabel(screen, temperature, &font_hand_24);
-  lv_obj_set_style_bg_color(label, lv_color_white(), 0);
-  lv_obj_set_style_bg_opa(label, LV_OPA_COVER, 0);
-  lv_obj_set_style_pad_hor(label, 3, 0);
-  lv_obj_set_style_radius(label, 6, 0);
+  addImage(screen, icon, WEATHER_X, WEATHER_Y, theme.ink());
+  lv_obj_t* label = addLabel(screen, temperature, theme.temperatureFont, theme.ink());
+  addPatch(label, theme, 3, 6);
   // Offset left of the icon so most of it stays visible, unless a third
   // status icon sits there.
   lv_obj_set_pos(label, status_icons >= 3 ? WEATHER_X + 3 : WEATHER_X - 8, WEATHER_Y + 46);
 }
 
-}  // namespace
-
-namespace {
-
-lv_obj_t* createBlankScreen() {
+lv_obj_t* createBlankScreen(const Theme& theme) {
   lv_obj_t* screen = lv_obj_create(nullptr);
-  lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
+  lv_obj_set_style_bg_color(screen, theme.paper(), 0);
   lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
-  lv_obj_set_style_text_color(screen, lv_color_black(), 0);
+  lv_obj_set_style_text_color(screen, theme.ink(), 0);
   lv_obj_set_scrollable(screen, false);
   return screen;
 }
 
 }  // namespace
 
-lv_obj_t* createChargeScreen() {
-  lv_obj_t* screen = createBlankScreen();
-  addImage(screen, &doodle_bubble, BUBBLE_X, BUBBLE_Y);
-  const int below = placeText(addLabel(screen, "Battery flat", &font_hand_20), CENTRE_X, BUBBLE_Y + 9);
-  const int bottom = placeText(addLabel(screen, "CHARGE", &font_hand_42), CENTRE_X, below + 10);
-  addImage(screen, &doodle_status_battery, CENTRE_X - 11, bottom + 9);
-  addImage(screen, &doodle_face_sleepy, MASCOT_X, MASCOT_Y);
+lv_obj_t* createChargeScreen(const Theme& theme) {
+  lv_obj_t* screen = createBlankScreen(theme);
+  const lv_color_t ink = theme.ink();
+  addImage(screen, theme.bubble, BUBBLE_X, BUBBLE_Y, ink);
+  const Theme::Spacing& space = theme.spacing;
+  const int below =
+      placeText(addIntro(screen, theme.batteryFlat, theme, ink), theme, CENTRE_X, BUBBLE_Y + space.introTop);
+  const int bottom =
+      placeText(addLabel(screen, theme.charge, theme.dayFont, ink), theme, CENTRE_X, below + space.introGap);
+  addImage(screen, theme.battery, CENTRE_X - 11, bottom + 9, ink);
+  addImage(screen, theme.sleepy, MASCOT_X, MASCOT_Y, ink);
   // Where the weather usually goes.
   constexpr int centre = WEATHER_X + 42;
-  const int next = placeText(addLabel(screen, "Plug in", &font_hand_20), centre, WEATHER_Y + 14);
-  placeText(addLabel(screen, "USB-C", &font_hand_20), centre, next + 10);
+  const int next = placeText(addLabel(screen, theme.plugIn, theme.smallFont, ink), theme, centre, WEATHER_Y + 14);
+  placeText(addLabel(screen, theme.usbC, theme.smallFont, ink), theme, centre, next + 10);
   return screen;
 }
 
-lv_obj_t* createBinScreen(const BinScreenData& data) {
-  lv_obj_t* screen = createBlankScreen();
-
-  addBubble(screen, data);
-  addImage(screen, mascotFace(data), MASCOT_X, MASCOT_Y);
-  addWeather(screen, data, addStatus(screen, data));
+lv_obj_t* createBinScreen(const BinScreenData& data, const Theme& theme) {
+  lv_obj_t* screen = createBlankScreen(theme);
+  addBubble(screen, data, theme);
+  addImage(screen, mascotFace(data, theme), MASCOT_X, MASCOT_Y, theme.ink());
+  addWeather(screen, data, theme, addStatus(screen, data, theme));
   return screen;
 }

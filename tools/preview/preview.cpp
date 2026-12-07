@@ -1,8 +1,11 @@
 // Renders the device screens on a computer and writes them as PNGs, using the
-// same LVGL layout code and black and white conversion as the firmware.
-// Build and run with tools/preview/run.sh.
+// same LVGL layout code and black and white conversion as the firmware. The
+// first theme's screens go in the output folder, the others' in
+// themes/<key>/ within it. Build and run with tools/preview/run.sh.
 
 #include <zlib.h>
+
+#include <sys/stat.h>
 
 #include <cstdio>
 #include <string>
@@ -10,9 +13,9 @@
 
 #include "lvgl.h"
 
-#include "doodles.h"
 #include "ui/bin_screen.h"
 #include "ui/mono_convert.h"
+#include "ui/theme.h"
 
 namespace {
 
@@ -90,9 +93,31 @@ void render(lv_display_t* display, lv_obj_t* screen, const std::string& path) {
   printf("wrote %s\n", path.c_str());
 }
 
+const Theme* theme = nullptr;
+
 void render(lv_display_t* display, const BinScreenData& data, const std::string& path) {
-  render(display, createBinScreen(data), path);
+  render(display, createBinScreen(data, *theme), path);
 }
+
+// One piece of art on its own, at the top left of a blank screen in the
+// theme's colours, for the README images.
+void renderPiece(lv_display_t* display, const lv_image_dsc_t* src, const std::string& path) {
+  lv_obj_t* screen = lv_obj_create(nullptr);
+  lv_obj_set_style_bg_color(screen, theme->paper(), 0);
+  lv_obj_t* image = lv_image_create(screen);
+  lv_image_set_src(image, src);
+  lv_obj_set_style_image_recolor(image, theme->ink(), 0);
+  lv_obj_set_style_image_recolor_opa(image, LV_OPA_COVER, 0);
+  lv_obj_set_pos(image, 0, 0);
+  lv_screen_load(screen);
+  lv_refr_now(display);
+  std::vector<uint8_t> frame(WIDTH * HEIGHT / 8);
+  mono::threshold(grey.data(), frame.data(), WIDTH, HEIGHT);
+  writePng(path, frame, 2);
+  lv_obj_delete(screen);
+}
+
+void renderTheme(lv_display_t* display, const std::string& out);
 
 }  // namespace
 
@@ -106,6 +131,22 @@ int main(int argc, char** argv) {
   lv_display_set_buffers(display, buf.data(), nullptr, buf.size(), LV_DISPLAY_RENDER_MODE_FULL);
   lv_display_set_flush_cb(display, flush);
 
+  for (size_t i = 0; i < themes::count(); ++i) {
+    theme = &themes::at(i);
+    std::string dir = out;
+    if (i > 0) {
+      mkdir((out + "/themes").c_str(), 0755);
+      dir = out + "/themes/" + theme->key;
+      mkdir(dir.c_str(), 0755);
+    }
+    renderTheme(display, dir);
+  }
+  return 0;
+}
+
+namespace {
+
+void renderTheme(lv_display_t* display, const std::string& out) {
   BinScreenData upcoming;
   upcoming.pickup = {2026, 10, 8};
   upcoming.rubbish = true;
@@ -170,48 +211,23 @@ int main(int argc, char** argv) {
   nothing.hasTemperature = false;
   render(display, nothing, out + "/no_temperature.png");
 
-  render(display, createChargeScreen(), out + "/charge.png");  // battery flat, switched off
-  // Each of Binny's faces and the weather icons on its own, at the top left
-  // of a blank screen, for the README diagram.
-  const struct {
-    const char* name;
-    const lv_image_dsc_t* image;
-  } pieces[] = {{"face_happy", &doodle_face_happy},
-                {"face_wink", &doodle_face_wink},
-                {"face_grin", &doodle_face_grin},
-                {"face_blush", &doodle_face_blush},
-                {"face_whistle", &doodle_face_whistle},
-                {"face_melty", &doodle_face_melty},
-                {"face_glasses", &doodle_face_glasses},
-                {"face_hot", &doodle_face_hot},
-                {"face_party", &doodle_face_party},
-                {"face_hearts", &doodle_face_hearts},
-                {"face_laugh", &doodle_face_laugh},
-                {"face_halo", &doodle_face_halo},
-                {"face_excited", &doodle_face_excited},
-                {"face_proud", &doodle_face_proud},
-                {"face_worried", &doodle_face_worried},
-                {"face_sleepy", &doodle_face_sleepy},
-                {"weather_clear", &doodle_weather_clear},
-                {"weather_partly_cloudy", &doodle_weather_partly_cloudy},
-                {"weather_cloudy", &doodle_weather_cloudy},
-                {"weather_fog", &doodle_weather_fog},
-                {"weather_drizzle", &doodle_weather_drizzle},
-                {"weather_rain", &doodle_weather_rain},
-                {"weather_snow", &doodle_weather_snow},
-                {"weather_thunder", &doodle_weather_thunder}};
-  for (const auto& piece : pieces) {
-    lv_obj_t* screen = lv_obj_create(nullptr);
-    lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
-    lv_obj_t* image = lv_image_create(screen);
-    lv_image_set_src(image, piece.image);
-    lv_obj_set_pos(image, 0, 0);
-    lv_screen_load(screen);
-    lv_refr_now(display);
-    std::vector<uint8_t> frame(WIDTH * HEIGHT / 8);
-    mono::threshold(grey.data(), frame.data(), WIDTH, HEIGHT);
-    writePng(out + "/" + piece.name + ".png", frame, 2);
-    lv_obj_delete(screen);
+  render(display, createChargeScreen(*theme), out + "/charge.png");  // battery flat
+
+  // The mascot's faces and the weather icons on their own.
+  auto pieces = [&](const char* prefix, const lv_image_dsc_t* const* images, size_t count) {
+    for (size_t n = 0; n < count; ++n) {
+      renderPiece(display, images[n], out + "/face_" + prefix + "_" + std::to_string(n) + ".png");
+    }
+  };
+  pieces("ordinary", theme->ordinary, theme->ordinaryCount);
+  pieces("tonight", theme->tonight, theme->tonightCount);
+  pieces("today", theme->today, theme->todayCount);
+  renderPiece(display, theme->worried, out + "/face_worried.png");
+  renderPiece(display, theme->sleepy, out + "/face_sleepy.png");
+  const char* const skies[] = {"clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"};
+  for (int n = 0; n < 8; ++n) {
+    renderPiece(display, theme->weather[n], out + "/weather_" + skies[n] + ".png");
   }
-  return 0;
 }
+
+}  // namespace

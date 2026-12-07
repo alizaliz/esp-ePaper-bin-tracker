@@ -18,6 +18,8 @@ from pathlib import Path
 PREVIEW = Path("tools/preview/out")
 OUT = Path("docs/images")
 PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "charge"]
+# Other themes' screens, from tools/preview/out/themes/<key>/
+THEME_PREVIEWS = {"cyber": ["upcoming", "tonight", "today"]}
 
 WIDTH = 960
 SCALE = 2                       # preview PNGs are rendered at 2x
@@ -117,16 +119,17 @@ def build_gallery():
                          f'<image width="400" height="400" href="data:image/png;base64,{png("face_" + name)}"/></svg>')
             parts.append(label(cx, y + size + 22, title, sub, "middle"))
 
-    ordinary = [("happy", "Happy", ""), ("grin", "Grinning", ""), ("wink", "Cheeky", ""),
-                ("blush", "Blushing", ""), ("whistle", "Whistling", ""), ("melty", "Melting", ""),
-                ("glasses", "Specs", ""), ("hot", "Hot", "")]
+    # Piece names follow the theme's face sets in src/ui/theme_doodle.cpp.
+    ordinary = [("ordinary_0", "Happy", ""), ("ordinary_1", "Grinning", ""), ("ordinary_2", "Cheeky", ""),
+                ("ordinary_3", "Blushing", ""), ("ordinary_4", "Whistling", ""), ("ordinary_5", "Melting", ""),
+                ("ordinary_6", "Specs", ""), ("ordinary_7", "Hot", "")]
     parts.append(f'<text x="480" y="{moods_y + 40}" text-anchor="middle" class="s">'
                  f'Ordinary days: one at random, never the same two days running</text>')
     face_row(ordinary, moods_y + 56, 110)
     special_y = moods_y + 56 + size + 60
-    face_row([("excited", "Star-struck", "bin night"), ("party", "Party", "bin night"),
-              ("hearts", "Heart eyes", "bin night"), ("proud", "Cool", "collection day"),
-              ("laugh", "Laughing", "collection day"), ("halo", "Halo", "collection day"),
+    face_row([("tonight_0", "Star-struck", "bin night"), ("tonight_1", "Party", "bin night"),
+              ("tonight_2", "Heart eyes", "bin night"), ("today_0", "Cool", "collection day"),
+              ("today_1", "Laughing", "collection day"), ("today_2", "Halo", "collection day"),
               ("worried", "Worried", "offline, old data"), ("sleepy", "Sleepy", "low battery")], special_y, 110)
     moods_end = special_y + size + 40
 
@@ -179,9 +182,13 @@ def main():
         old.unlink()
     for name in PREVIEWS:
         shutil.copy(PREVIEW / f"{name}.png", OUT / f"screen_{name}.png")
+    for theme, names in THEME_PREVIEWS.items():
+        for name in names:
+            shutil.copy(PREVIEW / "themes" / theme / f"{name}.png", OUT / f"screen_{theme}_{name}.png")
     (OUT / "diagram.svg").write_text(build_diagram())
     (OUT / "gallery.svg").write_text(build_gallery())
-    print(f"wrote {len(PREVIEWS)} previews, diagram.svg and gallery.svg to {OUT}/")
+    count = len(PREVIEWS) + sum(len(names) for names in THEME_PREVIEWS.values())
+    print(f"wrote {count} previews, diagram.svg and gallery.svg to {OUT}/")
 
 
 if __name__ == "__main__":

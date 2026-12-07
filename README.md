@@ -82,6 +82,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Latitude and longitude | central Auckland | Weather location |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
+| Theme | Doodle | The look: Doodle or Cyber ([more planned](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -126,6 +127,17 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 - **Binny** picks a random face each day, never the same two days running, with special faces on bin night and collection day. Worried when offline or out of date, sleepy when the battery is low.
 - **Weather** is today's midday forecast until 2pm, then tomorrow's, so `TONIGHT` shows collection day. With no forecast, it shows the indoor temperature, labelled "inside".
 - **Last known** replaces the day when the pickup has passed or the last fetch is over 48 hours old.
+
+<details>
+<summary><b>Themes</b></summary>
+
+Choose a theme on the settings page, under **Look**. More are planned: see [docs/themes.md](docs/themes.md).
+
+| Cyber: upcoming pickup | Evening before | Pickup day |
+| :---: | :---: | :---: |
+| ![Cyber theme, upcoming pickup](docs/images/screen_cyber_upcoming.png) | ![Cyber theme, TONIGHT](docs/images/screen_cyber_tonight.png) | ![Cyber theme, TODAY](docs/images/screen_cyber_today.png) |
+
+</details>
 
 <details>
 <summary><b>Binny's moods and the weather icons</b></summary>
@@ -327,10 +339,10 @@ Releases include `-xiao` files, and a XIAO only installs those.
 | `src/settings.*`, `src/config_service.*` | Settings, and the settings page's USB channel |
 | `src/storage.*`, `src/stats.*` | Values saved in flash, and the battery log |
 | `src/ota_updater.*` | Firmware updates with rollback |
-| `src/ui/`, `src/display_manager.*`, `src/epd_ssd1681.*` | Screen layout (plain LVGL), black and white conversion, and the e-paper driver |
+| `src/ui/`, `src/display_manager.*`, `src/epd_ssd1681.*` | Screen layout (plain LVGL) and themes, black and white conversion, and the e-paper driver |
 | `src/shtc3.*`, `src/battery.*` | Onboard sensor and battery reading |
 | `src/board_pins.h`, `src/board_power.*`, `src/Kconfig.projbuild` | Each board's pins and power control; the board is a Kconfig choice |
-| `components/` | Generated fonts and drawings |
+| `components/` | Generated fonts and drawings: Doodle's in `fonts/` and `doodles/`, other themes' in `theme_<key>/` |
 | `docs/config/` | The settings page (Web Serial), on GitHub Pages |
 | `docs/images/`, `docs/data/` | README images and the battery log |
 | `tests/` | Council parser tests and the live page check |
@@ -367,8 +379,10 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 <details>
 <summary><b>Fonts and drawings</b></summary>
 
-- **Font:** [Gochi Hand](https://fonts.google.com/specimen/Gochi+Hand), compiled to bitmaps with only the characters used. Edit and run `tools/fonts/generate.sh` (needs Node.js).
-- **Drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as 1-bit LVGL images. Run it after editing; it needs macOS.
+- **Fonts:** every theme's fonts are compiled to bitmaps with only the characters used. Edit and run `tools/fonts/generate.sh` (needs Node.js).
+- **Doodle drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as 1-bit LVGL images.
+- **Other themes:** `tools/themes/make_<key>.py`, sharing `tools/themes/art.py`. See [docs/themes.md](docs/themes.md) for what a theme needs.
+- The drawing scripts need macOS. Run them after editing.
 
 </details>
 
@@ -389,4 +403,6 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 
 - Project code and drawings: MIT (see [`LICENSE`](LICENSE))
 - Gochi Hand font, © 2011 Juan Pablo del Peral (Huerta Tipográfica): SIL Open Font License 1.1
+- Chakra Petch font, © 2018 The Chakra Petch Project Authors: SIL Open Font License 1.1
+- Space Mono font, © 2016 The Space Mono Project Authors: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0

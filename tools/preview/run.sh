@@ -10,7 +10,8 @@ OUT="tools/preview/out"
 [ -d "$LVGL" ] || { echo "LVGL not found; run 'pio run' first" >&2; exit 1; }
 mkdir -p "$BUILD/lvgl" "$OUT"
 
-CFLAGS=(-O2 -DLV_CONF_INCLUDE_SIMPLE -Itools/preview -I"$LVGL" -Isrc -Icomponents/fonts -Icomponents/doodles -w)
+CFLAGS=(-O2 -DLV_CONF_INCLUDE_SIMPLE -Itools/preview -I"$LVGL" -Isrc -w)
+for dir in components/*/; do CFLAGS+=(-I"${dir%/}"); done
 
 # LVGL is compiled once and reused.
 if [ ! -f "$BUILD/liblvgl.a" ]; then
@@ -22,9 +23,9 @@ if [ ! -f "$BUILD/liblvgl.a" ]; then
 fi
 
 rm -f "$BUILD"/art_*.o
-for f in components/fonts/*.c components/doodles/*.c; do
+for f in components/*/*.c; do
   cc "${CFLAGS[@]}" -c "$f" -o "$BUILD/art_$(basename "$f" .c).o"
 done
-c++ -std=c++17 "${CFLAGS[@]}" tools/preview/preview.cpp src/ui/*.cpp \
+c++ -std=c++20 "${CFLAGS[@]}" tools/preview/preview.cpp src/ui/*.cpp \
   "$BUILD"/art_*.o "$BUILD/liblvgl.a" -lz -o "$BUILD/preview"
 "$BUILD/preview" "$OUT"

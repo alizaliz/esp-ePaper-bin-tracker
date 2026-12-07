@@ -15,6 +15,7 @@
 #include "config.example.h"
 #endif
 #include "storage.h"
+#include "ui/theme.h"
 
 namespace settings {
 namespace {
@@ -23,7 +24,27 @@ constexpr const char* TAG = "settings";
 
 // Flash key. Change it when Settings' layout changes, and convert the old
 // layout in load(), so saved settings aren't lost.
-constexpr const char* KEY = "settings_v2";
+constexpr const char* KEY = "settings_v3";
+
+// Layout saved by firmware before themes were added.
+constexpr const char* KEY_V2 = "settings_v2";
+struct SettingsV2 {
+  char wifiSsid[33];
+  char wifiPassword[65];
+  char councilAddressId[24];
+  bool useOnlineWeather;
+  double latitude;
+  double longitude;
+  int binNightHour;
+  bool unusedBinNightLed;
+  int lowBatteryPercent;
+  bool displayFlip;
+  bool displayDithering;
+  float temperatureOffsetC;
+  int refreshIntervalHours;
+  bool stayAwakeOnUsb;
+  bool autoUpdate;
+};
 
 // Layout saved by firmware before automatic updates were added.
 constexpr const char* KEY_V1 = "settings_v1";
@@ -62,6 +83,7 @@ Settings defaults() {
   s.refreshIntervalHours = REFRESH_INTERVAL_HOURS;
   s.stayAwakeOnUsb = STAY_AWAKE_ON_USB;
   s.autoUpdate = AUTO_UPDATE;
+  s.theme = 0;
   return s;
 }
 
@@ -92,6 +114,7 @@ std::string validate(const Settings& s) {
   if (s.refreshIntervalHours < 1 || s.refreshIntervalHours > 168) {
     return "Refresh interval must be 1 to 168 hours";
   }
+  if (s.theme < 0 || static_cast<size_t>(s.theme) >= themes::count()) return "Unknown theme";
   return "";
 }
 
@@ -121,8 +144,34 @@ void load() {
     }
   }
 
-  // Convert settings saved in the older layout, keeping the new fields at
+  // Convert settings saved in an older layout, keeping the new fields at
   // their defaults, and save them in the current one.
+  SettingsV2 v2;
+  if (storage::load(KEY_V2, &v2, sizeof(v2)) == ESP_OK) {
+    Settings converted = defaults();
+    memcpy(converted.wifiSsid, v2.wifiSsid, sizeof(v2.wifiSsid));
+    memcpy(converted.wifiPassword, v2.wifiPassword, sizeof(v2.wifiPassword));
+    memcpy(converted.councilAddressId, v2.councilAddressId, sizeof(v2.councilAddressId));
+    converted.useOnlineWeather = v2.useOnlineWeather;
+    converted.latitude = v2.latitude;
+    converted.longitude = v2.longitude;
+    converted.binNightHour = v2.binNightHour;
+    converted.lowBatteryPercent = std::max<int>(v2.lowBatteryPercent, MIN_LOW_BATTERY_PERCENT);
+    converted.displayFlip = v2.displayFlip;
+    converted.displayDithering = v2.displayDithering;
+    converted.temperatureOffsetC = v2.temperatureOffsetC;
+    converted.refreshIntervalHours = v2.refreshIntervalHours;
+    converted.stayAwakeOnUsb = v2.stayAwakeOnUsb;
+    converted.autoUpdate = v2.autoUpdate;
+    // The old copy stays, so a rollback to the previous firmware keeps its
+    // settings. reset() clears it.
+    if (validate(converted).empty()) {
+      current = converted;  // even if saving fails, rather than lose Wi-Fi
+      if (save(converted).empty()) ESP_LOGI(TAG, "converted saved settings to the current format");
+    }
+    return;
+  }
+
   SettingsV1 old;
   if (storage::load(KEY_V1, &old, sizeof(old)) == ESP_OK) {
     Settings converted = defaults();
@@ -159,6 +208,7 @@ std::string save(const Settings& updated) {
 esp_err_t reset() {
   current = defaults();
   storage::erase(KEY_V1);
+  storage::erase(KEY_V2);
   return storage::erase(KEY);
 }
 
@@ -178,6 +228,15 @@ cJSON* toJson(const Settings& s) {
   cJSON_AddNumberToObject(json, "refreshIntervalHours", s.refreshIntervalHours);
   cJSON_AddBoolToObject(json, "stayAwakeOnUsb", s.stayAwakeOnUsb);
   cJSON_AddBoolToObject(json, "autoUpdate", s.autoUpdate);
+  cJSON_AddStringToObject(json, "theme", themes::at(s.theme).key);
+  // The themes this firmware has, for the config page's list.
+  cJSON* list = cJSON_AddArrayToObject(json, "themes");
+  for (size_t i = 0; i < themes::count(); ++i) {
+    cJSON* theme = cJSON_CreateObject();
+    cJSON_AddStringToObject(theme, "key", themes::at(i).key);
+    cJSON_AddStringToObject(theme, "name", themes::at(i).name);
+    cJSON_AddItemToArray(list, theme);
+  }
   return json;
 }
 
@@ -239,6 +298,12 @@ std::string applyJson(const cJSON* json, Settings& s) {
       if (f.asFloat) *f.asFloat = static_cast<float>(item->valuedouble);
       if (f.asInt) *f.asInt = static_cast<int>(lround(item->valuedouble));
     }
+  }
+
+  if ((item = cJSON_GetObjectItem(json, "theme")) != nullptr) {
+    const int index = cJSON_IsString(item) ? themes::find(item->valuestring) : -1;
+    if (index < 0) return "Unknown theme";
+    s.theme = index;
   }
   return "";
 }
