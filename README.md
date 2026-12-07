@@ -182,7 +182,7 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 <details>
 <summary><b>Measured battery life</b></summary>
 
-![Daily battery level, October to November 2026: flat at 100% while on USB, then four discharges from about 90% to empty in 4 to 5 days](docs/images/battery_log.svg)
+![Daily battery level, October to December 2026: flat at 100% while on USB, then discharges from about 90% to empty in 4 to 5 days, and from 75% in 3](docs/images/battery_log.svg)
 
 | Discharge | Start | End | Days | Firmware |
 | --- | --- | --- | --- | --- |
@@ -190,6 +190,7 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 | 12–17 Nov | 88% (4.08V) | empty (3.03V) | 5 | v1.4.2 |
 | 20–23 Nov | 83% (4.04V) | flat between daily checks | 4 | v1.4.4 |
 | 26–30 Nov | 93% (4.13V) | charge screen at 3.50V | 4½ | v1.4.5 |
+| 2–5 Dec | 75% (3.97V), part charged | charge screen at 3.50V | 3 | v1.4.6 |
 
 | Where the power goes | Cost |
 | --- | --- |
@@ -200,10 +201,10 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 What the logs taught:
 
 - **v1.4.4** checked the battery only once a day, and it went flat between checks. v1.4.5 added the hourly checks near empty, and its next discharge ended at the 3.5V cutoff as intended.
-- **v1.4.5** blinked the LED every 10 minutes when low, which kept it awake 9.6 minutes on its last day instead of about 15 seconds. v1.4.6 removed all LED blinks.
-- **Days logged twice** after a reflash: the clock drift correction was lost, so the first nightly wake came just before midnight. v1.4.6 keeps it in flash.
+- **v1.4.5** blinked the LED every 10 minutes when low: 67 wakes and 9.6 minutes awake on its last day. v1.4.6 removed all LED blinks, and its last day took 18 wakes and 23 seconds awake, the hourly checks costing well under a second each.
+- **Days logged twice** after a reflash: the clock drift correction was lost, so the first nightly wake came just before midnight. v1.4.6 keeps it in flash, and every day since has a single row.
 
-Percentages are estimated from voltage. The data is in `docs/data/battery-log-waveshare.csv`.
+The drain hasn't changed across firmware versions: about 4–5mA, or roughly 100–120mAh a day. Percentages are estimated from voltage. The data is in `docs/data/battery-log-waveshare.csv`.
 
 </details>
 
