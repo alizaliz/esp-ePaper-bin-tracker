@@ -14,34 +14,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from art import CANVAS, rasterise, scale_for, write_images  # noqa: E402
+from art import hole, line, poly, rasterise, solid, svg, write_images  # noqa: E402
 
 OUT = "components/theme_cyber"
-
-
-def svg(w, h, body):
-    k = scale_for(w, h)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{CANVAS}" height="{CANVAS}" viewBox="0 0 {CANVAS} {CANVAS}">'
-            f'<rect width="{CANVAS}" height="{CANVAS}" fill="#fff"/>'
-            f'<g transform="scale({k:.4f})" fill="none" stroke="#000" stroke-linejoin="miter" '
-            f'stroke-linecap="square">{body}</g></svg>')
-
-
-def line(d, w=2.4, fill="none"):
-    return f'<path d="{d}" stroke-width="{w}" fill="{fill}"/>'
-
-
-def solid(d):
-    return f'<path d="{d}" fill="#000" stroke="none"/>'
-
-
-def hole(d):
-    """Cut out of whatever is under it: shows the screen."""
-    return f'<path d="{d}" fill="#fff" stroke="none"/>'
-
-
-def poly(points):
-    return "M" + " L".join(f"{x:g} {y:g}" for x, y in points) + " Z"
 
 
 def octagon(cx, cy, r):

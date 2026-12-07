@@ -5,12 +5,13 @@
 // Each theme lives in its own theme_<key>.cpp.
 extern const Theme THEME_DOODLE;
 extern const Theme THEME_CYBER;
+extern const Theme THEME_FORMAL;
 
 namespace themes {
 namespace {
 
 // Saved settings store the index, so only ever add to the end.
-const Theme* const ALL[] = {&THEME_DOODLE, &THEME_CYBER};
+const Theme* const ALL[] = {&THEME_DOODLE, &THEME_CYBER, &THEME_FORMAL};
 constexpr size_t COUNT = sizeof(ALL) / sizeof(ALL[0]);
 
 }  // namespace

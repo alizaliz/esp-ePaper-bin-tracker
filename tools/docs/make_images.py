@@ -19,7 +19,7 @@ PREVIEW = Path("tools/preview/out")
 OUT = Path("docs/images")
 PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "charge"]
 # Other themes' screens, from tools/preview/out/themes/<key>/
-THEME_PREVIEWS = {"cyber": ["upcoming", "tonight", "today"]}
+THEME_PREVIEWS = {"cyber": ["upcoming", "tonight", "today"], "formal": ["upcoming", "tonight", "today"]}
 
 WIDTH = 960
 SCALE = 2                       # preview PNGs are rendered at 2x

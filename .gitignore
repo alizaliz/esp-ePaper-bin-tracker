@@ -36,3 +36,6 @@ src/config.h
 .DS_Store
 Thumbs.db
 *.log
+
+# Python bytecode
+__pycache__/

@@ -16,6 +16,40 @@ def scale_for(w, h):
     return CANVAS / max(w, h)
 
 
+# Drawing helpers for crisp (not hand-drawn) themes. Black is ink; white is
+# paper, which comes out transparent.
+
+def svg(w, h, body, linecap="square", linejoin="miter"):
+    """A w x h drawing scaled up to the canvas, black lines on white."""
+    k = scale_for(w, h)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{CANVAS}" height="{CANVAS}" viewBox="0 0 {CANVAS} {CANVAS}">'
+            f'<rect width="{CANVAS}" height="{CANVAS}" fill="#fff"/>'
+            f'<g transform="scale({k:.4f})" fill="none" stroke="#000" stroke-linejoin="{linejoin}" '
+            f'stroke-linecap="{linecap}">{body}</g></svg>')
+
+
+def line(d, w=2.4, fill="none"):
+    return f'<path d="{d}" stroke-width="{w}" fill="{fill}"/>'
+
+
+def solid(d):
+    return f'<path d="{d}" fill="#000" stroke="none"/>'
+
+
+def hole(d):
+    """Cut out of whatever is under it: shows the screen."""
+    return f'<path d="{d}" fill="#fff" stroke="none"/>'
+
+
+def poly(points):
+    return "M" + " L".join(f"{x:g} {y:g}" for x, y in points) + " Z"
+
+
+def circle(cx, cy, r, w=0, fill="#000", stroke="#000"):
+    """A filled disc, or a ring when w is given and fill is "none"."""
+    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" stroke="{stroke if w else "none"}" stroke-width="{w}"/>'
+
+
 def rasterise(svg_text, w, h, tmp, threshold=150):
     """Renders the SVG and returns rows of booleans (True = black), w x h.
     A pixel is black when its average grey is below `threshold`; 150 is a

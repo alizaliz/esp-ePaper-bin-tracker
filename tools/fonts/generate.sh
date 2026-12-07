@@ -13,10 +13,12 @@ HAND="$CACHE/GochiHand-Regular.ttf"
 [ -f "$HAND" ] || curl -sSfL -o "$HAND" \
   https://github.com/google/fonts/raw/main/ofl/gochihand/GochiHand-Regular.ttf
 
-fetch() {  # path in github.com/google/fonts, cached file name
-  [ -f "$CACHE/$2" ] || curl -sSfL -o "$CACHE/$2" "https://github.com/google/fonts/raw/main/$1"
+fetch() {  # URL, cached file name
+  [ -f "$CACHE/$2" ] || curl -sSfL -o "$CACHE/$2" "$1"
   echo "$CACHE/$2"
 }
+GOOGLE="https://github.com/google/fonts/raw/main"
+PLEX="https://github.com/IBM/plex/raw/master/packages"
 
 # The panel is 1-bit, so most themes use 2 bits per pixel (half the flash of
 # 4) to save room for the others.
@@ -47,8 +49,8 @@ conv --font "$HAND" --size 20 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklm
 # and TODAY), Space Mono for the rest (both SIL Open Font License 1.1)
 CYBER="components/theme_cyber"
 mkdir -p "$CYBER"
-PETCH=$(fetch ofl/chakrapetch/ChakraPetch-Bold.ttf ChakraPetch-Bold.ttf)
-MONO=$(fetch ofl/spacemono/SpaceMono-Bold.ttf SpaceMono-Bold.ttf)
+PETCH=$(fetch "$GOOGLE"/ofl/chakrapetch/ChakraPetch-Bold.ttf ChakraPetch-Bold.ttf)
+MONO=$(fetch "$GOOGLE"/ofl/spacemono/SpaceMono-Bold.ttf SpaceMono-Bold.ttf)
 conv2 --font "$PETCH" --size 34 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°" \
   --lv-font-name font_cyber_34 -o "$CYBER/font_cyber_34.c"
 conv2 --font "$PETCH" --size 24 --symbols "0123456789-°" \
@@ -56,4 +58,19 @@ conv2 --font "$PETCH" --size 24 --symbols "0123456789-°" \
 conv2 --font "$MONO" --size 15 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/" \
   --lv-font-name font_cyber_15 -o "$CYBER/font_cyber_15.c"
 
-echo "Fonts written to $OUT/ and $CYBER/"
+# Formal: IBM Plex Serif Bold for the big lettering (the day font doubles for
+# TONIGHT and TODAY), IBM Plex Sans SemiBold for the rest (SIL Open Font
+# License 1.1). Google Fonts only has variable versions, so these come from
+# IBM's repository.
+FORMAL="components/theme_formal"
+mkdir -p "$FORMAL"
+SERIF=$(fetch "$PLEX"/plex-serif/fonts/complete/ttf/IBMPlexSerif-Bold.ttf IBMPlexSerif-Bold.ttf)
+SANS=$(fetch "$PLEX"/plex-sans/fonts/complete/ttf/IBMPlexSans-SemiBold.ttf IBMPlexSans-SemiBold.ttf)
+conv2 --font "$SERIF" --size 32 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°" \
+  --lv-font-name font_formal_32 -o "$FORMAL/font_formal_32.c"
+conv2 --font "$SERIF" --size 22 --symbols "0123456789-°" \
+  --lv-font-name font_formal_22 -o "$FORMAL/font_formal_22.c"
+conv2 --font "$SANS" --size 14 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/" \
+  --lv-font-name font_formal_14 -o "$FORMAL/font_formal_14.c"
+
+echo "Fonts written to $OUT/, $CYBER/ and $FORMAL/"

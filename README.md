@@ -82,7 +82,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Latitude and longitude | central Auckland | Weather location |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
-| Theme | Doodle | The look: Doodle or Cyber ([more planned](docs/themes.md)) |
+| Theme | Doodle | The look: Doodle, Cyber or Formal ([more planned](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -136,6 +136,10 @@ Choose a theme on the settings page, under **Look**. More are planned: see [docs
 | Cyber: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Cyber theme, upcoming pickup](docs/images/screen_cyber_upcoming.png) | ![Cyber theme, TONIGHT](docs/images/screen_cyber_tonight.png) | ![Cyber theme, TODAY](docs/images/screen_cyber_today.png) |
+
+| Formal: upcoming pickup | Evening before | Pickup day |
+| :---: | :---: | :---: |
+| ![Formal theme, upcoming pickup](docs/images/screen_formal_upcoming.png) | ![Formal theme, TONIGHT](docs/images/screen_formal_tonight.png) | ![Formal theme, TODAY](docs/images/screen_formal_today.png) |
 
 </details>
 
@@ -405,4 +409,5 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 - Gochi Hand font, © 2011 Juan Pablo del Peral (Huerta Tipográfica): SIL Open Font License 1.1
 - Chakra Petch font, © 2018 The Chakra Petch Project Authors: SIL Open Font License 1.1
 - Space Mono font, © 2016 The Space Mono Project Authors: SIL Open Font License 1.1
+- IBM Plex Serif and IBM Plex Sans fonts, © 2017 IBM Corp.: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0
