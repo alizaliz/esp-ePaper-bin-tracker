@@ -82,7 +82,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Latitude and longitude | central Auckland | Weather location |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
-| Theme | Doodle | The look: Doodle, Cyber or Formal ([more planned](docs/themes.md)) |
+| Theme | Doodle | The look: Doodle, Cyber, Formal or Kawaii pixel ([more planned](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -140,6 +140,10 @@ Choose a theme on the settings page, under **Look**. More are planned: see [docs
 | Formal: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Formal theme, upcoming pickup](docs/images/screen_formal_upcoming.png) | ![Formal theme, TONIGHT](docs/images/screen_formal_tonight.png) | ![Formal theme, TODAY](docs/images/screen_formal_today.png) |
+
+| Kawaii pixel: upcoming pickup | Evening before | Pickup day |
+| :---: | :---: | :---: |
+| ![Kawaii pixel theme, upcoming pickup](docs/images/screen_kawaii_upcoming.png) | ![Kawaii pixel theme, TONIGHT](docs/images/screen_kawaii_tonight.png) | ![Kawaii pixel theme, TODAY](docs/images/screen_kawaii_today.png) |
 
 </details>
 
@@ -410,4 +414,5 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 - Chakra Petch font, © 2018 The Chakra Petch Project Authors: SIL Open Font License 1.1
 - Space Mono font, © 2016 The Space Mono Project Authors: SIL Open Font License 1.1
 - IBM Plex Serif and IBM Plex Sans fonts, © 2017 IBM Corp.: SIL Open Font License 1.1
+- Pixelify Sans font, © 2021 The Pixelify Sans Project Authors: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0

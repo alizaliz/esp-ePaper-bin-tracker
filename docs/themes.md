@@ -7,7 +7,7 @@ A theme is the art, lettering and wording the screen is drawn with. The layout s
 | Doodle | Done | Light |
 | Cyber | Done | Dark |
 | Formal | Done | Light |
-| Kawaii pixel | Planned | Light |
+| Kawaii pixel | Done | Light |
 | Manga | Planned | Light |
 | Arcade | Planned | Dark |
 
@@ -40,7 +40,7 @@ Each theme also sets the spacing down the speech panel, and whether the intro si
 | **Doodle** | Gochi Hand | Binny, a hand-drawn smiley: 16 faces | Wobbly pen bubble | Pen doodles | "Bins out", "TONIGHT" |
 | **Cyber** | Chakra Petch Bold; Space Mono Bold | A robot with LED-pixel expressions on its visor: 16 faces | Panel with cut corners and the intro as a title on its border | Wireframe, angular | "> NEXT PICKUP", "> CACHED DATA" |
 | **Formal** | IBM Plex Serif Bold; IBM Plex Sans SemiBold | No face: a round seal with a symbol. Calendar on ordinary days, bell on bin night, tick on collection day, warning sign, battery | Ruled box with a double border and the intro as a heading on it | Solid, plain pictograms, like signage | "NEXT COLLECTION", "LAST KNOWN" |
-| **Kawaii pixel** | Silkscreen; Pixelify Sans, 1-bit | A pixel-art bin creature with blushing cheeks, drawn on a 4px grid: 16 sprites | Pixel bubble with stepped corners and a small heart | Chunky pixel icons, some with tiny faces | "bins out!", "TONIGHT!" |
+| **Kawaii pixel** | Pixelify Sans, 1-bit | A little bin with blushing cheeks, drawn on a 3px grid: 16 faces, some with a bow, hearts, a crown or sparkles | Pixel bubble with stepped corners, stitching, a drop shadow and a heart; the intro sits on its border | Chunky pixel art; the weather clouds and sun have tiny faces | "bins out!", "TONIGHT!" |
 | **Manga** | Bangers; Comic Neue Bold | A chibi character with big shiny eyes and manga symbols (sweat drop, anger mark, sparkles, sleep bubble): 16 faces | Round balloon; spiky shout burst with dot shading for TONIGHT and TODAY | Brush ink with dot shading and speed lines | "Bins out!", "Last known..." |
 | **Arcade** | Press Start 2P, 1-bit | An original 8-bit sprite hero: 16 sprites | Double-line cabinet frame | 8-bit sprites | "NEXT STAGE", "CONTINUE?", "GAME OVER" on the charge screen |
 
@@ -55,10 +55,13 @@ Every theme is built into every board. The XIAO's app slot is the tight one (1.8
 | Doodle only | 1,618,680 bytes | 347KB |
 | Doodle and Cyber | 1,655,322 bytes | 310KB |
 | Doodle, Cyber and Formal | 1,682,388 bytes | 284KB |
+| Doodle, Cyber, Formal and Kawaii pixel | 1,718,220 bytes | 248KB |
 
-Cyber added about 37KB: 32 images, and 2-bit fonts with the day font reused for the loud words. Formal added about 27KB, with one seal per mood instead of 16 faces. Doodle's 4-bit fonts cost about twice as much. Keep each new theme under about 45KB, which leaves around 100KB spare after all six:
+Cyber added about 37KB: 32 images, and 2-bit fonts with the day font reused for the loud words. Formal added about 27KB, with one seal per mood instead of 16 faces, and Kawaii pixel about 36KB. Doodle's 4-bit fonts cost about twice as much. Keep each remaining theme under about 45KB, which leaves around 150KB spare after all six:
 
 - Use 2-bit fonts, or 1-bit for pixel fonts. The panel is 1-bit, so 4-bit smoothing is mostly wasted.
+- Pixel art can be drawn straight onto a grid with `Grid` in `tools/themes/art.py`, without the SVG step.
+- Check pixel fonts render cleanly: Silkscreen's overlapping squares lose pixels in lv_font_conv.
 - Reuse the day font for the loud words where the style allows.
 - Only include the characters each font needs.
 

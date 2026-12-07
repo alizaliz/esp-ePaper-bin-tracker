@@ -21,9 +21,12 @@ GOOGLE="https://github.com/google/fonts/raw/main"
 PLEX="https://github.com/IBM/plex/raw/master/packages"
 
 # The panel is 1-bit, so most themes use 2 bits per pixel (half the flash of
-# 4) to save room for the others.
+# 4) to save room for the others, and pixel fonts use 1.
 conv() {
   npx --yes lv_font_conv@1.5.3 --no-compress --format lvgl --bpp 4 --lv-include lvgl.h "$@"
+}
+conv1() {
+  npx --yes lv_font_conv@1.5.3 --no-compress --format lvgl --bpp 1 --lv-include lvgl.h "$@"
 }
 conv2() {
   npx --yes lv_font_conv@1.5.3 --no-compress --format lvgl --bpp 2 --lv-include lvgl.h "$@"
@@ -73,4 +76,17 @@ conv2 --font "$SERIF" --size 22 --symbols "0123456789-°" \
 conv2 --font "$SANS" --size 14 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/" \
   --lv-font-name font_formal_14 -o "$FORMAL/font_formal_14.c"
 
-echo "Fonts written to $OUT/, $CYBER/ and $FORMAL/"
+# Kawaii pixel: Pixelify Sans (SIL Open Font License 1.1). 24 does TONIGHT!
+# and TODAY! as well as the temperature. (Silkscreen was tried, but its
+# overlapping pixel squares lose pixels in lv_font_conv.)
+KAWAII="components/theme_kawaii"
+mkdir -p "$KAWAII"
+PIXELIFY=$(fetch "$GOOGLE/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf" PixelifySans.ttf)
+conv1 --font "$PIXELIFY" --size 32 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!" \
+  --lv-font-name font_kawaii_32 -o "$KAWAII/font_kawaii_32.c"
+conv1 --font "$PIXELIFY" --size 24 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!" \
+  --lv-font-name font_kawaii_24 -o "$KAWAII/font_kawaii_24.c"
+conv1 --font "$PIXELIFY" --size 16 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/~" \
+  --lv-font-name font_kawaii_16 -o "$KAWAII/font_kawaii_16.c"
+
+echo "Fonts written to $OUT/, $CYBER/, $FORMAL/ and $KAWAII/"

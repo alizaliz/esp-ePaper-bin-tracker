@@ -4,6 +4,7 @@ draw them in any colour.
 
 Rasterising uses macOS Quick Look and sips, so the generators run on macOS.
 """
+import math
 import os
 import struct
 import subprocess
@@ -120,3 +121,87 @@ def write_images(path, generator, header, prefix, pieces, render):
     with open(path, "w") as f:
         f.write("\n".join(lines))
     print(f"wrote {len(pieces)} images to {path}")
+
+
+class Grid:
+    """Pixel art on a coarse grid, scaled up by a whole number. Cells are True
+    for ink. Draw shapes as masks (sets of cells) and outline them, so later
+    shapes hide what's behind them."""
+
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.px = [[False] * w for _ in range(h)]
+
+    def set(self, x, y, ink=True):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.px[y][x] = ink
+
+    def rect(self, x0, y0, x1, y1, ink=True):
+        """Filled, corners inclusive."""
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.set(x, y, ink)
+
+    def line(self, x0, y0, x1, y1, ink=True):
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+        err = dx + dy
+        while True:
+            self.set(x0, y0, ink)
+            if (x0, y0) == (x1, y1):
+                return
+            e2 = 2 * err
+            if e2 >= dy:
+                err += dy
+                x0 += sx
+            if e2 <= dx:
+                err += dx
+                y0 += sy
+
+    def sprite(self, pattern, x, y, centre=False):
+        """Rows of '#' (ink), 'o' (paper) and '.' (leave alone). With centre,
+        (x, y) is the middle of the pattern."""
+        rows = pattern.strip("\n").split("\n")
+        if centre:
+            x = math.floor(x - len(rows[0]) / 2 + 0.5)
+            y = math.floor(y - len(rows) / 2 + 0.5)
+        for r, row in enumerate(rows):
+            for c, ch in enumerate(row):
+                if ch != ".":
+                    self.set(x + c, y + r, ch == "#")
+
+    def fill(self, mask, ink=True):
+        for x, y in mask:
+            self.set(x, y, ink)
+
+    def outline(self, mask, fill=False):
+        """Inks the mask's edge and clears (or inks) its inside."""
+        for x, y in mask:
+            edge = any((x + dx, y + dy) not in mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            self.set(x, y, edge or fill)
+
+    def bits(self, scale, w, h, ox=0, oy=0):
+        """The grid scaled up, as rows of booleans w x h, offset by (ox, oy)
+        screen pixels."""
+        return [[(0 <= (x - ox) // scale < self.w and 0 <= (y - oy) // scale < self.h
+                  and x >= ox and y >= oy and self.px[(y - oy) // scale][(x - ox) // scale])
+                 for x in range(w)] for y in range(h)]
+
+
+def disc(cx, cy, r):
+    """Cells within r of (cx, cy)."""
+    return {(x, y) for y in range(math.floor(cy - r), math.ceil(cy + r) + 1)
+            for x in range(math.floor(cx - r), math.ceil(cx + r) + 1)
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + r * 0.6}
+
+
+def box(x0, y0, x1, y1, r=0):
+    """Cells of a rectangle, corners inclusive, rounded by r cells."""
+    cells = set()
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            cx = min(max(x, x0 + r), x1 - r)
+            cy = min(max(y, y0 + r), y1 - r)
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + r * 0.6:
+                cells.add((x, y))
+    return cells
