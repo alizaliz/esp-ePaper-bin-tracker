@@ -82,7 +82,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Latitude and longitude | central Auckland | Weather location |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
-| Theme | Doodle | The look: Doodle, Cyber, Formal or Kawaii pixel ([more planned](docs/themes.md)) |
+| Theme | Doodle | The look: Doodle, Cyber, Formal, Kawaii pixel or Manga ([more planned](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -144,6 +144,10 @@ Choose a theme on the settings page, under **Look**. More are planned: see [docs
 | Kawaii pixel: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Kawaii pixel theme, upcoming pickup](docs/images/screen_kawaii_upcoming.png) | ![Kawaii pixel theme, TONIGHT](docs/images/screen_kawaii_tonight.png) | ![Kawaii pixel theme, TODAY](docs/images/screen_kawaii_today.png) |
+
+| Manga: upcoming pickup | Evening before | Pickup day |
+| :---: | :---: | :---: |
+| ![Manga theme, upcoming pickup](docs/images/screen_manga_upcoming.png) | ![Manga theme, TONIGHT](docs/images/screen_manga_tonight.png) | ![Manga theme, TODAY](docs/images/screen_manga_today.png) |
 
 </details>
 
@@ -415,4 +419,6 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 - Space Mono font, © 2016 The Space Mono Project Authors: SIL Open Font License 1.1
 - IBM Plex Serif and IBM Plex Sans fonts, © 2017 IBM Corp.: SIL Open Font License 1.1
 - Pixelify Sans font, © 2021 The Pixelify Sans Project Authors: SIL Open Font License 1.1
+- Bangers font, © 2010 The Bangers Project Authors: SIL Open Font License 1.1
+- Comic Neue font, © 2014 The Comic Neue Project Authors: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0

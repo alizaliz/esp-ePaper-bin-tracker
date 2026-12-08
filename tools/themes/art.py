@@ -51,10 +51,25 @@ def circle(cx, cy, r, w=0, fill="#000", stroke="#000"):
     return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" stroke="{stroke if w else "none"}" stroke-width="{w}"/>'
 
 
+# Screentone: areas painted in these colours in a drawing come out as dot
+# patterns, exact to the pixel, instead of solid ink.
+LIGHT_TONE = "#f00"  # sparse dots
+DARK_TONE = "#00f"   # a checkerboard
+
+
+def light_tone(x, y):
+    return y % 2 == 0 and (x + y) % 4 == 0
+
+
+def dark_tone(x, y):
+    return (x + y) % 2 == 0
+
+
 def rasterise(svg_text, w, h, tmp, threshold=150):
     """Renders the SVG and returns rows of booleans (True = black), w x h.
     A pixel is black when its average grey is below `threshold`; 150 is a
-    little generous, so thin lines survive."""
+    little generous, so thin lines survive. Mostly red or blue pixels are
+    screentone (LIGHT_TONE and DARK_TONE)."""
     src = os.path.join(tmp, "a.svg")
     with open(src, "w") as f:
         f.write(svg_text)
@@ -67,9 +82,9 @@ def rasterise(svg_text, w, h, tmp, threshold=150):
     bpp = struct.unpack_from("<H", d, 28)[0] // 8
     stride = (bw * bpp + 3) & ~3
 
-    def grey(x, y):
+    def rgb(x, y):
         base = off + ((abs(bh) - 1 - y) if bh > 0 else y) * stride + x * bpp
-        return 0.299 * d[base + 2] + 0.587 * d[base + 1] + 0.114 * d[base]
+        return d[base + 2], d[base + 1], d[base]
 
     f = bw / CANVAS * scale_for(w, h)  # bitmap pixels per screen pixel
     rows = []
@@ -77,8 +92,14 @@ def rasterise(svg_text, w, h, tmp, threshold=150):
         row = []
         for x in range(w):
             x0, x1, y0, y1 = int(x * f), int((x + 1) * f), int(y * f), int((y + 1) * f)
-            vals = [grey(xx, yy) for yy in range(y0, max(y1, y0 + 1)) for xx in range(x0, max(x1, x0 + 1))]
-            row.append(sum(vals) / len(vals) < threshold)
+            px = [rgb(xx, yy) for yy in range(y0, max(y1, y0 + 1)) for xx in range(x0, max(x1, x0 + 1))]
+            r, g, b = (sum(p[i] for p in px) / len(px) for i in range(3))
+            if r - g > 128 and r - b > 128:
+                row.append(light_tone(x, y))
+            elif b - r > 128 and b - g > 128:
+                row.append(dark_tone(x, y))
+            else:
+                row.append(0.299 * r + 0.587 * g + 0.114 * b < threshold)
         rows.append(row)
     return rows
 

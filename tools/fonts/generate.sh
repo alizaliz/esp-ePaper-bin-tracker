@@ -89,4 +89,17 @@ conv1 --font "$PIXELIFY" --size 24 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234567
 conv1 --font "$PIXELIFY" --size 16 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/~" \
   --lv-font-name font_kawaii_16 -o "$KAWAII/font_kawaii_16.c"
 
-echo "Fonts written to $OUT/, $CYBER/, $FORMAL/ and $KAWAII/"
+# Manga: Bangers for the big lettering (the day font doubles for TONIGHT and
+# TODAY), Comic Neue Bold for the rest (both SIL Open Font License 1.1)
+MANGA="components/theme_manga"
+mkdir -p "$MANGA"
+BANGERS=$(fetch "$GOOGLE"/ofl/bangers/Bangers-Regular.ttf Bangers-Regular.ttf)
+COMIC=$(fetch "$GOOGLE"/ofl/comicneue/ComicNeue-Bold.ttf ComicNeue-Bold.ttf)
+conv2 --font "$BANGERS" --size 34 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!" \
+  --lv-font-name font_manga_34 -o "$MANGA/font_manga_34.c"
+conv2 --font "$BANGERS" --size 26 --symbols "0123456789-°" \
+  --lv-font-name font_manga_26 -o "$MANGA/font_manga_26.c"
+conv2 --font "$COMIC" --size 16 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/~" \
+  --lv-font-name font_manga_16 -o "$MANGA/font_manga_16.c"
+
+echo "Fonts written to $OUT/, $CYBER/, $FORMAL/, $KAWAII/ and $MANGA/"
