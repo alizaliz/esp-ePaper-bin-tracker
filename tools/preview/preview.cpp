@@ -228,6 +228,42 @@ void renderTheme(lv_display_t* display, const std::string& out) {
   for (int n = 0; n < 8; ++n) {
     renderPiece(display, theme->weather[n], out + "/weather_" + skies[n] + ".png");
   }
+
+  // Every font with the text it has to show, for the theme sheets: the big
+  // lettering, then the temperature and small lettering.
+  const std::string loud = std::string(theme->tonightWord) + " " + theme->todayWord;
+  const std::string small = std::string(theme->binsOut) + "  " + theme->lastKnown + "  " + theme->inside + "  " +
+                            theme->batteryFlat + "  " + theme->plugIn + "  " + theme->usbC;
+  struct Sample {
+    const lv_font_t* font;
+    std::string text;
+  };
+  const std::vector<Sample> sheets[] = {
+      {{theme->dayFont, "WED 30"}, {theme->dayFont, std::string(theme->charge) + " -9\xC2\xB0"}, {theme->loudFont, loud}},
+      {{theme->temperatureFont, "-9\xC2\xB0\n18\xC2\xB0"}, {theme->smallFont, small}},
+  };
+  for (int n = 0; n < 2; ++n) {
+    lv_obj_t* screen = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(screen, theme->paper(), 0);
+    lv_obj_set_style_text_color(screen, theme->ink(), 0);
+    lv_obj_set_scrollable(screen, false);
+    lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(screen, 4, 0);
+    lv_obj_set_style_pad_row(screen, 4, 0);
+    for (const Sample& sample : sheets[n]) {
+      lv_obj_t* label = lv_label_create(screen);
+      lv_label_set_text(label, sample.text.c_str());
+      lv_obj_set_style_text_font(label, sample.font, 0);
+      lv_obj_set_width(label, WIDTH - 8);
+      lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    }
+    lv_screen_load(screen);
+    lv_refr_now(display);
+    std::vector<uint8_t> frame(WIDTH * HEIGHT / 8);
+    mono::threshold(grey.data(), frame.data(), WIDTH, HEIGHT);
+    writePng(out + "/lettering_" + std::to_string(n + 1) + ".png", frame, 2);
+    lv_obj_delete(screen);
+  }
 }
 
 }  // namespace

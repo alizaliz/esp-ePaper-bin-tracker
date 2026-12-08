@@ -133,6 +133,8 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 
 Choose a theme on the settings page, under **Look**. [docs/themes.md](docs/themes.md) describes each one and how to add another.
 
+To redraw a theme with an artist, see the [brief for artists](docs/themes.md#brief-for-artists): sizes, positions, colours, fonts, limits and the export and import workflow. There's a [sheet for each theme](docs/themes.md#theme-sheets) showing all its screens, images and fonts.
+
 | Cyber: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Cyber theme, upcoming pickup](docs/images/screen_cyber_upcoming.png) | ![Cyber theme, TONIGHT](docs/images/screen_cyber_tonight.png) | ![Cyber theme, TODAY](docs/images/screen_cyber_today.png) |
@@ -398,6 +400,7 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 - **Fonts:** every theme's fonts are compiled to bitmaps with only the characters used. Edit and run `tools/fonts/generate.sh` (needs Node.js).
 - **Doodle drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as 1-bit LVGL images.
 - **Other themes:** `tools/themes/make_<key>.py`, sharing `tools/themes/art.py`. See [docs/themes.md](docs/themes.md) for what a theme needs.
+- **Art from an artist:** `tools/themes/art_pack.py` exports a theme's images as PNGs, imports redrawn ones, and draws the theme sheets.
 - The drawing scripts need macOS. Run them after editing.
 
 </details>
