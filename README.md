@@ -82,7 +82,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Latitude and longitude | central Auckland | Weather location |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
-| Theme | Doodle | The look: Doodle, Cyber, Formal, Kawaii pixel or Manga ([more planned](docs/themes.md)) |
+| Theme | Doodle | The look: Doodle, Cyber, Formal, Kawaii pixel, Manga or Arcade ([details](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -131,7 +131,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 <details>
 <summary><b>Themes</b></summary>
 
-Choose a theme on the settings page, under **Look**. More are planned: see [docs/themes.md](docs/themes.md).
+Choose a theme on the settings page, under **Look**. [docs/themes.md](docs/themes.md) describes each one and how to add another.
 
 | Cyber: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
@@ -148,6 +148,10 @@ Choose a theme on the settings page, under **Look**. More are planned: see [docs
 | Manga: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Manga theme, upcoming pickup](docs/images/screen_manga_upcoming.png) | ![Manga theme, TONIGHT](docs/images/screen_manga_tonight.png) | ![Manga theme, TODAY](docs/images/screen_manga_today.png) |
+
+| Arcade: upcoming pickup | Evening before | Pickup day |
+| :---: | :---: | :---: |
+| ![Arcade theme, upcoming pickup](docs/images/screen_arcade_upcoming.png) | ![Arcade theme, TONIGHT](docs/images/screen_arcade_tonight.png) | ![Arcade theme, TODAY](docs/images/screen_arcade_today.png) |
 
 </details>
 
@@ -421,4 +425,5 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 - Pixelify Sans font, © 2021 The Pixelify Sans Project Authors: SIL Open Font License 1.1
 - Bangers font, © 2010 The Bangers Project Authors: SIL Open Font License 1.1
 - Comic Neue font, © 2014 The Comic Neue Project Authors: SIL Open Font License 1.1
+- Press Start 2P font, © 2012 The Press Start 2P Project Authors: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0

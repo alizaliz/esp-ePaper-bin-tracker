@@ -8,12 +8,13 @@ extern const Theme THEME_CYBER;
 extern const Theme THEME_FORMAL;
 extern const Theme THEME_KAWAII;
 extern const Theme THEME_MANGA;
+extern const Theme THEME_ARCADE;
 
 namespace themes {
 namespace {
 
 // Saved settings store the index, so only ever add to the end.
-const Theme* const ALL[] = {&THEME_DOODLE, &THEME_CYBER, &THEME_FORMAL, &THEME_KAWAII, &THEME_MANGA};
+const Theme* const ALL[] = {&THEME_DOODLE, &THEME_CYBER, &THEME_FORMAL, &THEME_KAWAII, &THEME_MANGA, &THEME_ARCADE};
 constexpr size_t COUNT = sizeof(ALL) / sizeof(ALL[0]);
 
 }  // namespace

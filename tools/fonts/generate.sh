@@ -78,7 +78,7 @@ conv2 --font "$SANS" --size 14 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl
 
 # Kawaii pixel: Pixelify Sans (SIL Open Font License 1.1). 24 does TONIGHT!
 # and TODAY! as well as the temperature. (Silkscreen was tried, but its
-# overlapping pixel squares lose pixels in lv_font_conv.)
+# digits came out broken.)
 KAWAII="components/theme_kawaii"
 mkdir -p "$KAWAII"
 PIXELIFY=$(fetch "$GOOGLE/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf" PixelifySans.ttf)
@@ -102,4 +102,16 @@ conv2 --font "$BANGERS" --size 26 --symbols "0123456789-°" \
 conv2 --font "$COMIC" --size 16 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/~" \
   --lv-font-name font_manga_16 -o "$MANGA/font_manga_16.c"
 
-echo "Fonts written to $OUT/, $CYBER/, $FORMAL/, $KAWAII/ and $MANGA/"
+# Arcade: Press Start 2P (SIL Open Font License 1.1), at multiples of its 8px
+# grid. The day font doubles for TONIGHT and TODAY.
+ARCADE="components/theme_arcade"
+mkdir -p "$ARCADE"
+PRESS=$(fetch "$GOOGLE"/ofl/pressstart2p/PressStart2P-Regular.ttf PressStart2P-Regular.ttf)
+conv1 --font "$PRESS" --size 24 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!" \
+  --lv-font-name font_arcade_24 -o "$ARCADE/font_arcade_24.c"
+conv1 --font "$PRESS" --size 16 --symbols "0123456789-°" \
+  --lv-font-name font_arcade_16 -o "$ARCADE/font_arcade_16.c"
+conv1 --font "$PRESS" --size 8 --symbols "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/?" \
+  --lv-font-name font_arcade_8 -o "$ARCADE/font_arcade_8.c"
+
+echo "Fonts written to $OUT/, $CYBER/, $FORMAL/, $KAWAII/, $MANGA/ and $ARCADE/"

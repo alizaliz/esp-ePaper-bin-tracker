@@ -195,10 +195,15 @@ class Grid:
         for x, y in mask:
             self.set(x, y, ink)
 
-    def outline(self, mask, fill=False):
-        """Inks the mask's edge and clears (or inks) its inside."""
+    def outline(self, mask, fill=False, solid_corners=False):
+        """Inks the mask's edge and clears (or inks) its inside. With
+        solid_corners, diagonal neighbours count too, so curved edges stay
+        joined up at large scales."""
+        near = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        if solid_corners:
+            near += ((1, 1), (1, -1), (-1, 1), (-1, -1))
         for x, y in mask:
-            edge = any((x + dx, y + dy) not in mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            edge = any((x + dx, y + dy) not in mask for dx, dy in near)
             self.set(x, y, edge or fill)
 
     def bits(self, scale, w, h, ox=0, oy=0):

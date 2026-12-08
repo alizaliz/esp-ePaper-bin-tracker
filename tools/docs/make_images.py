@@ -21,7 +21,8 @@ PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "
 # Other themes' screens, from tools/preview/out/themes/<key>/
 THEME_PREVIEWS = {"cyber": ["upcoming", "tonight", "today"], "formal": ["upcoming", "tonight", "today"],
                   "kawaii": ["upcoming", "tonight", "today"],
-                  "manga": ["upcoming", "tonight", "today"]}
+                  "manga": ["upcoming", "tonight", "today"],
+                  "arcade": ["upcoming", "tonight", "today"]}
 
 WIDTH = 960
 SCALE = 2                       # preview PNGs are rendered at 2x
