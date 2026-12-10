@@ -27,14 +27,15 @@
 <path d="M266.0,624.0 L534.0,624.0 L534.0,421.0" class="halo" stroke-dasharray="7 6"/>
 <path d="M266.0,624.0 L534.0,624.0 L534.0,421.0" fill="none" stroke="#2b2b2b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6"/>
 <circle cx="290" cy="584" r="5" class="junction"/>
+<path d="M200,120 V224.5" class="halo"/>
 <path d="M200,120 V224.5" stroke="#9a9a9a" stroke-width="3"/>
 <rect x="191" y="150.25" width="18" height="44" rx="8" fill="#d9c08f" stroke="#a88b55"/>
 <rect x="191" y="157.25" width="18" height="4" fill="#6b3b16"/>
 <rect x="191" y="165.25" width="18" height="4" fill="#111111"/>
 <rect x="191" y="173.25" width="18" height="4" fill="#1e8a3a"/>
 <rect x="191" y="185.25" width="18" height="4" fill="#c9a227"/>
-<text x="216" y="170.25" class="lbl">R1</text>
-<text x="216" y="186.25" class="sub">1MΩ</text>
+<text x="216" y="170.25" class="lbl" text-anchor="start">R1</text>
+<text x="216" y="186.25" class="sub" text-anchor="start">1MΩ</text>
 <path d="M200.0,224.5 L400.0,224.5" class="halo"/>
 <path d="M200.0,224.5 L400.0,224.5" fill="none" stroke="#0f9488" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M120,224.5 H200" stroke="#9a9a9a" stroke-width="3"/>
@@ -64,6 +65,17 @@
 <path d="M295.0,255.0 L285.0,255.0" class="halo"/>
 <path d="M295.0,255.0 L285.0,255.0" fill="none" stroke="#c2185b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M285,255.0 V267.0 M273,267.0 H297 M277,272.0 H293 M281,277.0 H289" class="sym"/>
+<path d="M368,120 V255.0" class="halo"/>
+<path d="M368,120 V255.0" stroke="#9a9a9a" stroke-width="3"/>
+<rect x="359" y="165.5" width="18" height="44" rx="8" fill="#d9c08f" stroke="#a88b55"/>
+<rect x="359" y="172.5" width="18" height="4" fill="#6b3b16"/>
+<rect x="359" y="180.5" width="18" height="4" fill="#111111"/>
+<rect x="359" y="188.5" width="18" height="4" fill="#e07b16"/>
+<rect x="359" y="200.5" width="18" height="4" fill="#c9a227"/>
+<text x="352" y="185.5" class="lbl" text-anchor="end">R3</text>
+<text x="352" y="201.5" class="sub" text-anchor="end">10kΩ</text>
+<circle cx="368" cy="255.0" r="5" class="junction"/>
+<text x="368" y="105" class="sub" text-anchor="middle">to 3V3</text>
 <path d="M614.0,285.5 L632.0,285.5 L632.0,215.0 L736.0,215.0" class="halo"/>
 <path d="M614.0,285.5 L632.0,285.5 L632.0,215.0 L736.0,215.0" fill="none" stroke="#8e8e8e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M614.0,255.0 L652.0,255.0 L652.0,245.0 L736.0,245.0" class="halo"/>

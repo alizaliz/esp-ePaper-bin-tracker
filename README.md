@@ -54,7 +54,9 @@ pio run -t upload      # the first build takes a few minutes
 - **Location:** **Use this computer's location** sets the weather location and shows your nearest address
 - **Assessment number:** find your address on the [Council's collection day page](https://www.aucklandcouncil.govt.nz/en/rubbish-recycling/rubbish-recycling-collections/rubbish-recycling-collection-days.html); it's the number at the end of the results page's address
 
-Then click **Save and restart**.
+The location is optional; without it, the board shows the indoor temperature instead of the forecast (`--°` on the XIAO, which has no sensor). Then click **Save and restart**.
+
+Until it has Wi-Fi and an address, the board shows a full-screen QR code that opens the settings page. To start again from there, use **Advanced → Reset to defaults** on the settings page, which asks for confirmation first.
 
 **3. Check it's working.** The screen redraws within about 20 seconds. The log (`pio device monitor`, or **Device log** on the settings page) ends with something like:
 
@@ -72,6 +74,21 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 </details>
 
 <details>
+<summary><b>Provision a board with the default profile</b></summary>
+
+For a new board, or one being passed on:
+
+```sh
+tools/provision.sh xiao        # or: tools/provision.sh waveshare
+```
+
+This builds the latest release in a temporary copy of the repo, without `src/config.h`, so it matches the published firmware: no Wi-Fi, address or location. It then erases the whole flash (settings, saved schedule and battery log) and uploads. The board starts on the setup screen. Add a git ref to build a different version (`tools/provision.sh xiao v1.5.0`), and set `PORT` to choose the serial port.
+
+A board built with your own `src/config.h` saves those values on its first boot, so they survive later updates to release firmware.
+
+</details>
+
+<details>
 <summary><b>All settings</b></summary>
 
 | Setting | Default | What it does |
@@ -79,7 +96,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | Wi-Fi network and password | — | 2.4GHz only. The password is never shown back. |
 | Assessment number | — | Your address on the Council website |
 | Midday forecast | on | Off shows the onboard sensor's indoor temperature instead |
-| Latitude and longitude | central Auckland | Weather location |
+| Latitude and longitude | none | Weather location. Without one, the board shows the indoor temperature (`--°` on the XIAO). |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
 | Theme | Doodle | The look: Doodle, Cyber, Formal, Kawaii pixel, Manga or Arcade ([details](docs/themes.md)) |
@@ -102,6 +119,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | --- | --- |
 | Upload or settings page can't find the board | It's asleep, so its USB is off. Press **PWR**. Failing that, disconnect the battery and hold **BOOT** while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
 | `Failed to resolve component 'lvgl__lvgl'` | A one-off on the first build after a clean. Build again. |
+| Just a QR code | The board has no Wi-Fi network or address. Connect it to a computer and open the settings page (the QR code links to it). |
 | `no Wi-Fi network set` | Set up Wi-Fi on the settings page. |
 | `no connection to "<SSID>"` | Check the name and password, and that the network is 2.4GHz. |
 | `collection dates not found` or HTTP 406 | 406 means the Council refused the connection; it blocks VPNs. Otherwise check the Assessment number. |
@@ -119,10 +137,10 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 | ![Upcoming pickup](docs/images/screen_upcoming.png) | ![TONIGHT the evening before](docs/images/screen_tonight.png) | ![TODAY on the pickup day](docs/images/screen_today.png) |
 | The next pickup and its bins | From 6pm the evening before | On the day |
 
-| Out of date | Low battery | Several problems | Battery flat |
-| :---: | :---: | :---: | :---: |
-| ![Schedule out of date](docs/images/screen_stale.png) | ![Low battery](docs/images/screen_low_battery.png) | ![Offline, low battery and out of date](docs/images/screen_offline.png) | ![Battery flat](docs/images/screen_charge.png) |
-| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up while the board is off |
+| Out of date | Low battery | Several problems | Battery flat | Not set up |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Schedule out of date](docs/images/screen_stale.png) | ![Low battery](docs/images/screen_low_battery.png) | ![Offline, low battery and out of date](docs/images/screen_offline.png) | ![Battery flat](docs/images/screen_charge.png) | ![A QR code for the settings page](docs/images/screen_setup.png) |
+| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up while the board is off | No Wi-Fi or address yet; the QR code opens the settings page |
 
 - **Binny** picks a random face each day, never the same two days running, with special faces on bin night and collection day. Worried when offline or out of date, sleepy when the battery is low.
 - **Weather** is today's midday forecast until 2pm, then tomorrow's, so `TONIGHT` shows collection day. With no forecast, it shows the indoor temperature, labelled "inside".
@@ -294,16 +312,17 @@ Version 2 swaps the all-in-one board for a Seeed XIAO ESP32C6, a Waveshare e-pap
 | 2 | Waveshare 1.54inch e-Paper Module (B/W, 200×200) | 1 | 12–15 | With driver circuit and 8-wire lead. **Must say V2 or SSD1681.** |
 | 3 | 3.7V LiPo, 500mAh, with protection circuit | 1 | 5–8 | e.g. size 503035. Check the plug polarity. |
 | 4 | 1MΩ resistor | 2 | cents | Battery divider (~2µA, against 10µA for 200kΩ) |
-| 5 | 100nF ceramic capacitor | 1 | cents | Steadies the battery reading |
-| 6 | 6×6mm tactile button | 1–2 | cents | Wake and refresh |
-| 7 | Hook-up wire, breadboard or perfboard | — | — | |
+| 5 | 10kΩ resistor | 1 | cents | Pull-up for the button: the chip's internal one doesn't hold in deep sleep |
+| 6 | 100nF ceramic capacitor | 1 | cents | Steadies the battery reading |
+| 7 | 6×6mm tactile button | 1–2 | cents | Wake and refresh |
+| 8 | Hook-up wire, breadboard or perfboard | — | — | |
 
 </details>
 
 <details>
 <summary><b>Wiring</b></summary>
 
-![Wiring diagram: the XIAO ESP32C6 in the middle, the e-paper module on the right wired to 3V3, GND, D10, D8 and D3 to D6, the battery divider and capacitor on D0, the button on D1, and the battery on the pads underneath](docs/images/wiring_v2.svg)
+![Wiring diagram: the XIAO ESP32C6 in the middle, the e-paper module on the right wired to 3V3, GND, D10, D8 and D3 to D6, the battery divider and capacitor on D0, the button on D1 with its pull-up to 3V3, and the battery on the pads underneath](docs/images/wiring_v2.svg)
 
 | XIAO pin | Connects to | Lead colour |
 | --- | --- | --- |
@@ -315,7 +334,7 @@ Version 2 swaps the all-in-one board for a Seeed XIAO ESP32C6, a Waveshare e-pap
 | D4 | Display RST | White |
 | D3 | Display BUSY | Purple |
 | D0 (A0) | Divider: R1 to BAT+, R2 and C1 to GND | — |
-| D1 | Button to GND (internal pull-up) | — |
+| D1 | Button to GND; R3 (10kΩ) to 3V3 | — |
 | BAT+ / BAT− (pads underneath) | Battery | — |
 
 - D0–D2 are the only pins that can read a voltage or wake the chip, so they're kept for the battery and button.

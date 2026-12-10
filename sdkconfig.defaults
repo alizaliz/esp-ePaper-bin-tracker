@@ -13,6 +13,8 @@ CONFIG_LV_USE_CLIB_MALLOC=y
 # LVGL's default font; the screen itself uses the generated fonts in
 # components/fonts.
 CONFIG_LV_FONT_MONTSERRAT_14=y
+# QR codes, for the setup screen's link to the config page.
+CONFIG_LV_USE_QRCODE=y
 
 # LVGL rendering and PNG decoding run in app_main and need more than the
 # default ~4KB main task stack.

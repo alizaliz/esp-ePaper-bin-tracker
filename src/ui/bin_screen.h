@@ -39,3 +39,7 @@ lv_obj_t* createBinScreen(const BinScreenData& data, const Theme& theme);
 
 // The screen left up when the battery is flat.
 lv_obj_t* createChargeScreen(const Theme& theme);
+
+// The screen shown until the board has Wi-Fi and an address: a QR code for
+// the config page at `url`.
+lv_obj_t* createSetupScreen(const char* url);

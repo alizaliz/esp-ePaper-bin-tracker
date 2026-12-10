@@ -141,6 +141,8 @@ int main(int argc, char** argv) {
     }
     renderTheme(display, dir);
   }
+  // Not set up yet: the same in every theme.
+  render(display, createSetupScreen("https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"), out + "/setup.png");
   return 0;
 }
 

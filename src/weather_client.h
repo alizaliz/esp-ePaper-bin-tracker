@@ -1,5 +1,7 @@
 #pragma once
 
+#include "https_client.h"
+
 #include "esp_err.h"
 
 #include "collection_types.h"
@@ -18,6 +20,7 @@ struct Midday {
 };
 
 // Fills days[0] with today's 12:00 forecast and days[1] with tomorrow's.
-esp_err_t fetchMidday(double latitude, double longitude, Midday (&days)[2]);
+esp_err_t fetchMidday(double latitude, double longitude, Midday (&days)[2],
+                      https::Response* response = nullptr);
 
 }  // namespace weather

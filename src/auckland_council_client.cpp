@@ -20,7 +20,8 @@ constexpr size_t MAX_BYTES = 96 * 1024;
 }  // namespace
 
 bool fetchCollectionDays(const std::string& address_id, int reference_year,
-                         std::vector<CollectionDay>& days) {
+                         std::vector<CollectionDay>& days, https::Response* response) {
+  if (response) *response = {};
   if (address_id.empty()) {
     ESP_LOGW(TAG, "no Council address ID set; use the config page");
     return false;
@@ -32,7 +33,7 @@ bool fetchCollectionDays(const std::string& address_id, int reference_year,
   const esp_err_t err = https::get(url.c_str(), MAX_BYTES, [&](const char* data, size_t len) {
     html.append(data, len);
     return !council_parser::hasNextDates(html);
-  });
+  }, 10000, response);
   if (err != ESP_OK) {
     ESP_LOGW(TAG, "fetch failed: %s", esp_err_to_name(err));
     return false;

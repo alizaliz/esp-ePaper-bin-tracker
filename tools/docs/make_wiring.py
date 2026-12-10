@@ -81,17 +81,23 @@ def ground(x, y):
         f'M{x - 4},{y + 22} H{x + 4}" class="sym"/>')
 
 
-def resistor_v(x, y1, y2, label):
+# Colour bands, then gold tolerance.
+BANDS = {"1MΩ": ["#6b3b16", "#111111", "#1e8a3a"],    # brown, black, green
+         "10kΩ": ["#6b3b16", "#111111", "#e07b16"]}   # brown, black, orange
+
+
+def resistor_v(x, y1, y2, label, value="1MΩ", left=False):
     """A through-hole resistor standing between (x, y1) and (x, y2)."""
     mid = (y1 + y2) / 2
+    add(f'<path d="M{x},{y1} V{y2}" class="halo"/>')
     add(f'<path d="M{x},{y1} V{y2}" stroke="#9a9a9a" stroke-width="3"/>')
     add(f'<rect x="{x - 9}" y="{mid - 22}" width="18" height="44" rx="8" fill="#d9c08f" stroke="#a88b55"/>')
-    # 1MΩ: brown, black, green, then gold tolerance
-    for i, c in enumerate(["#6b3b16", "#111111", "#1e8a3a"]):
+    for i, c in enumerate(BANDS[value]):
         add(f'<rect x="{x - 9}" y="{mid - 15 + i * 8}" width="18" height="4" fill="{c}"/>')
     add(f'<rect x="{x - 9}" y="{mid + 13}" width="18" height="4" fill="#c9a227"/>')
-    add(f'<text x="{x + 16}" y="{mid - 2}" class="lbl">{label}</text>')
-    add(f'<text x="{x + 16}" y="{mid + 14}" class="sub">1MΩ</text>')
+    tx, anchor = (x - 16, "end") if left else (x + 16, "start")
+    add(f'<text x="{tx}" y="{mid - 2}" class="lbl" text-anchor="{anchor}">{label}</text>')
+    add(f'<text x="{tx}" y="{mid + 14}" class="sub" text-anchor="{anchor}">{value}</text>')
 
 
 def resistor_h(x1, x2, y, label):
@@ -226,12 +232,16 @@ def main():
     dot(250, d0y)
     add(f'<text x="214" y="105" class="sub">to BAT+</text>')
 
-    # Button on D1 to ground.
+    # Button on D1 to ground, with a pull-up to 3V3: the chip's internal one
+    # doesn't hold in deep sleep, and a floating pin keeps waking the board.
     d1x, d1y = xiao_pin("D1")
     wire([(345, d1y), (d1x, d1y)], PINK)
     button(295, 345, d1y)
     wire([(295, d1y), (285, d1y)], PINK)
     ground(285, d1y)
+    resistor_v(368, 120, d1y, "R3", "10kΩ", left=True)
+    dot(368, d1y)
+    add(f'<text x="368" y="105" class="sub" text-anchor="middle">to 3V3</text>')
 
     hookup_wires()
     xiao()

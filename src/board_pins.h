@@ -25,9 +25,10 @@
 #define EPD_RST_PIN GPIO_NUM_22   // D4
 #define EPD_BUSY_PIN GPIO_NUM_21  // D3
 
-// Button to GND on D1. GPIO1 is a low-power GPIO (0-7), so it can wake the
-// chip from deep sleep. There's no pull-up on the board; the firmware turns
-// on the internal one, awake and asleep.
+// Button to GND on D1, with a 10kΩ pull-up (R3) to 3V3. GPIO1 is a
+// low-power GPIO (0-7), so it can wake the chip from deep sleep. The internal
+// pull-up is also turned on, but it doesn't hold in deep sleep: without R3
+// the floating pin wakes the board as soon as it sleeps.
 #define PWR_BUTTON_PIN GPIO_NUM_1  // D1
 #define PWR_BUTTON_INTERNAL_PULLUP 1
 

@@ -52,6 +52,7 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   button.link { border: none; background: none; color: var(--accent); padding: 0; font-weight: normal; }
   button:disabled { opacity: 0.5; cursor: default; }
+  button.danger { color: var(--error); border-color: var(--error); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .actions .spacer { flex: 1; }
   #message { margin: 0 0 16px; padding: 10px 12px; border-radius: 6px; display: none; }
@@ -194,6 +195,7 @@
             <input type="number" id="longitude" step="0.0001" min="-180" max="180">
           </div>
         </div>
+        <div class="hint">Leave both empty for no forecast.</div>
       </div>
 
       <div class="card" id="themeCard" hidden>
@@ -259,7 +261,7 @@
           <div style="overflow-x:auto">
             <table id="statsTable" style="width:100%; border-collapse:collapse; font-size:13px; display:none">
               <thead><tr>
-                <th style="text-align:left">Day</th><th>Battery</th><th>Wakes</th><th>Awake</th><th>Wi-Fi</th>
+                <th style="text-align:left">Day</th><th>Battery</th><th>Wakes</th><th>Awake</th><th>Wi-Fi</th><th title="Requests to the Council website, and how many it refused">Council</th>
               </tr></thead>
               <tbody></tbody>
             </table>
@@ -271,13 +273,16 @@
 
           <h3>Device log</h3>
           <div id="log"></div>
+
+          <h3>Reset</h3>
+          <p class="hint" style="margin-top:0">Forgets the Wi-Fi network, address, location and every other setting.
+            The bin tracker restarts and shows a QR code for this page until it's set up again.</p>
+          <button type="button" id="reset" class="danger">Reset to defaults</button>
         </details>
       </div>
 
       <div class="actions">
         <button type="submit" class="primary" id="save">Save and restart</button>
-        <span class="spacer"></span>
-        <button type="button" id="reset">Reset to defaults</button>
       </div>
     </fieldset>
   </form>
@@ -485,6 +490,12 @@ function summariseStats(days) {
     const avg = awake.reduce((t, d) => t + d.awakeMs, 0) / awake.length;
     parts.push(`On average the board is awake for ${seconds(avg)} a day.`);
   }
+  const week = days.slice(-7);
+  const refused = week.reduce((t, d) => t + (d.councilRefused || 0), 0);
+  if (refused) {
+    parts.push(`The Council website refused ${refused} request${refused === 1 ? "" : "s"} in the last `
+      + "week. The board waits at least a day after each refusal and shows its last schedule meanwhile.");
+  }
   if (recent.length && recent.slice(-3).every((d) => d.mv >= 4150)) {
     parts.push("The voltage is staying around 4.2V, which usually means no battery is connected "
       + "(the reading is the charger's output) or the battery is charging.");
@@ -518,7 +529,10 @@ async function loadStats() {
   for (const d of statsDays.slice().reverse()) {
     const row = document.createElement("tr");
     const battery = d.mv ? `${(d.mv / 1000).toFixed(2)} V (${d.pct}%)` : "–";
-    for (const text of [d.date, battery, d.wakes, seconds(d.awakeMs), seconds(d.wifiMs)]) {
+    // Older firmware doesn't count Council requests.
+    const council = d.council === undefined ? "–"
+      : d.councilRefused ? `${d.council} (${d.councilRefused} refused)` : String(d.council);
+    for (const text of [d.date, battery, d.wakes, seconds(d.awakeMs), seconds(d.wifiMs), council]) {
       const cell = document.createElement("td");
       cell.textContent = text;
       row.append(cell);
@@ -534,8 +548,10 @@ async function loadStats() {
 $("refreshStats").addEventListener("click", loadStats);
 
 $("downloadStats").addEventListener("click", () => {
-  const lines = ["date,battery_mv,battery_percent,wakes,awake_ms,wifi_ms"];
-  for (const d of statsDays) lines.push([d.date, d.mv, d.pct, d.wakes, d.awakeMs, d.wifiMs].join(","));
+  const lines = ["date,battery_mv,battery_percent,wakes,awake_ms,wifi_ms,council_requests,council_refused"];
+  for (const d of statsDays) {
+    lines.push([d.date, d.mv, d.pct, d.wakes, d.awakeMs, d.wifiMs, d.council ?? "", d.councilRefused ?? ""].join(","));
+  }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
   link.download = "bin-tracker-battery-log.csv";
@@ -585,6 +601,8 @@ function collectSettings() {
   const s = {};
   for (const f of TEXT_FIELDS) s[f] = $(f).value.trim();
   for (const f of NUMBER_FIELDS) s[f] = Number($(f).value);
+  // An empty location is sent as null (no forecast); the board rejects only one of the two.
+  for (const f of ["latitude", "longitude"]) if ($(f).value === "") s[f] = null;
   for (const f of BOOL_FIELDS) s[f] = $(f).checked;
   s.binNightHour = Number($("binNightHour").value);
   if (!$("themeCard").hidden) s.theme = $("theme").value;
@@ -763,7 +781,8 @@ $("checkUpdate").addEventListener("click", async () => {
 });
 
 $("reset").addEventListener("click", async () => {
-  if (!confirm("Forget all saved settings and go back to the defaults built into the firmware?")) return;
+  if (!confirm("Reset the bin tracker?\n\nIt forgets its Wi-Fi network, address, location and every other "
+    + "setting, then restarts and shows a set-up QR code. This can't be undone.")) return;
   showMessage("");
   const reply = await request({ cmd: "reset" });
   if (!reply || !reply.ok) return showMessage((reply && reply.error) || "No answer from the bin tracker.", "error");

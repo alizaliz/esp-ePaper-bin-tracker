@@ -26,6 +26,7 @@
 #include "collection_types.h"
 #include "settings.h"
 #include "display_manager.h"
+#include "fetch_policy.h"
 #include "network.h"
 #include "ota_updater.h"
 #include "shtc3.h"
@@ -101,6 +102,8 @@ RTC_DATA_ATTR static bool battery_low = false;
 RTC_DATA_ATTR static int last_battery_mv = 0;
 // Set while the charge screen is up on a board that can't switch itself off.
 RTC_DATA_ATTR static bool charge_screen_up = false;
+// Whether the setup screen (shown until there's Wi-Fi and an address) is up.
+RTC_DATA_ATTR static bool setup_screen_up = false;
 RTC_DATA_ATTR static int failed_refreshes = 0;
 // Set after a successful fetch. RTC memory is cleared by power loss, so this
 // is false until the first fetch after power returns.
@@ -116,6 +119,21 @@ RTC_DATA_ATTR static time_t last_update_check = 0;
 RTC_DATA_ATTR static float clock_drift = 0;
 static const char* CLOCK_DRIFT_KEY = "clock_drift";
 RTC_DATA_ATTR static time_t last_clock_sync = 0;
+
+// Wakes that come straight back after a redraw. Something other than the
+// timer or a real PWR press can wake or reset the board just after it goes to
+// sleep (a floating button pin, a reset from USB); redrawing and fetching on
+// each one would flash the screen every few seconds and drain the battery.
+// A wake within QUICK_WAKE_S of the last redraw goes back to sleep instead.
+static const int QUICK_WAKE_S = 2 * 60;
+// After this many quick PWR wakes in a row, the button stops waking the board
+// until the next timer wake.
+static const int QUICK_BUTTON_WAKES_MAX = 3;
+// When the screen was last redrawn, as a time() value (0 for never).
+RTC_DATA_ATTR static time_t last_redraw = 0;
+RTC_DATA_ATTR static int quick_wakes = 0;         // in a row
+RTC_DATA_ATTR static int quick_button_wakes = 0;  // in a row
+RTC_DATA_ATTR static bool button_wake_off = false;
 
 static esp_timer_handle_t awake_cap_timer = nullptr;
 
@@ -138,6 +156,32 @@ struct IndoorReading {
 // PWR presses).
 static const int FORECAST_SWITCH_HOUR = 14;
 RTC_DATA_ATTR static weather::Midday cached_forecast[2] = {};
+// After a failed forecast fetch, don't ask again before this time() value
+// (an hour, or the server's Retry-After if longer), so refreshes in between
+// (PWR presses, bin night) use the cache or the sensor instead.
+RTC_DATA_ATTR static time_t weather_retry_at = 0;
+static const int WEATHER_RETRY_S = 60 * 60;
+
+static const char* reset_reason_name(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_EXT: return "external pin";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "other watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep wake";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_SDIO: return "SDIO";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_JTAG: return "JTAG";
+    case ESP_RST_EFUSE: return "eFuse error";
+    case ESP_RST_PWR_GLITCH: return "power glitch";
+    case ESP_RST_CPU_LOCKUP: return "CPU lockup";
+    default: return "unknown";
+  }
+}
 
 static void log_wakeup_cause(void) {
   const uint32_t causes = esp_sleep_get_wakeup_causes();
@@ -146,7 +190,7 @@ static void log_wakeup_cause(void) {
   } else if (causes & BIT(ESP_SLEEP_WAKEUP_TIMER)) {
     printf("Woke from deep sleep (timer)\n");
   } else {
-    printf("Cold boot or reset\n");
+    printf("Cold boot or reset (%s)\n", reset_reason_name(esp_reset_reason()));
   }
 }
 
@@ -154,9 +198,11 @@ static bool pwr_button_pressed(void) {
   return gpio_get_level(PWR_BUTTON_PIN) == 0;
 }
 
-// Lets a press of PWR wake the board from deep sleep. A button without a
-// pull-up on the board keeps the internal one on while asleep.
+// Lets a press of PWR wake the board from deep sleep. The XIAO also keeps the
+// internal pull-up on while asleep, as a backup to its resistor (it doesn't
+// hold on its own).
 static void enable_button_wake(void) {
+  if (button_wake_off) return;
   esp_sleep_enable_ext1_wakeup_io(1ULL << PWR_BUTTON_PIN, ESP_EXT1_WAKEUP_ANY_LOW);
 #if PWR_BUTTON_INTERNAL_PULLUP
   esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
@@ -186,14 +232,15 @@ static int reference_year(void) {
   return atoi(__DATE__ + strlen(__DATE__) - 4);  // "Mmm dd yyyy"
 }
 
-// The next WAKE_HOUR:WAKE_MINUTE local time after now.
+// The next WAKE_HOUR:WAKE_MINUTE local time after now, plus this board's own
+// offset (up to an hour), so boards don't all call the Council site at once.
 static time_t next_wake_time(void) {
   const time_t now = time(nullptr);
   struct tm wake;
   localtime_r(&now, &wake);
   wake.tm_hour = WAKE_HOUR;
   wake.tm_min = WAKE_MINUTE;
-  wake.tm_sec = 0;
+  wake.tm_sec = fetch_policy::boardOffsetSeconds();  // mktime carries it into minutes
   wake.tm_isdst = -1;
   time_t next = mktime(&wake);
   if (next <= now) {
@@ -249,7 +296,8 @@ static time_t schedule_next_refresh(bool refresh_ok) {
   }
 
   if (!refresh_ok && failed_refreshes <= MAX_RETRIES) {
-    const time_t retry = now + RETRY_INTERVAL_S;
+    // Spread retries out by board too.
+    const time_t retry = now + RETRY_INTERVAL_S + fetch_policy::boardOffsetSeconds() % 600;
     if (retry < next) {
       printf("Refresh failed (%d in a row); retrying in %d minutes\n", failed_refreshes,
              RETRY_INTERVAL_S / 60);
@@ -379,8 +427,8 @@ static void enter_deep_sleep(void) {
   }
   enable_button_wake();
 
-  printf("Awake for %lld ms; deep sleeping for %lld minutes\n", esp_timer_get_time() / 1000,
-         sleep_s / 60);
+  printf("Awake for %lld ms; deep sleeping for %lld minutes%s\n", esp_timer_get_time() / 1000,
+         sleep_s / 60, button_wake_off ? " (PWR button wake off)" : "");
   config_service::stop();
   // A clock that runs fast in deep sleep also ends the sleep early, so
   // stretch the sleep by the measured drift to wake on time.
@@ -437,6 +485,7 @@ static void sleep_while_battery_flat(int millivolts) {
       printf("Failed to update the display\n");
     }
     charge_screen_up = true;
+    setup_screen_up = false;  // it replaced the setup screen, if that was up
   }
   if (clock_is_set()) {
     stats::endWake(local_today(), (uint32_t)(esp_timer_get_time() / 1000), false);
@@ -516,14 +565,37 @@ static weather::Midday cached_midday(void) {
   return {};
 }
 
-static weather::Midday fetch_weather(void) {
+// The forecast needs turning on and a location.
+static bool wants_forecast(void) {
+  return settings::get().useOnlineWeather && settings::hasLocation(settings::get());
+}
+
+// The forecast to show: from the cache when it covers the right day (one
+// fetch covers today and tomorrow), so it's normally fetched once a day.
+// Sets `reached` when the weather server answered.
+static weather::Midday fetch_weather(bool& reached) {
+  reached = false;
   weather::Midday midday = cached_midday();
   if (midday.valid) return midday;
-  weather::Midday days[2];
-  if (weather::fetchMidday(settings::get().latitude, settings::get().longitude, days) != ESP_OK) {
-    printf("Failed to fetch the weather\n");
+  const time_t now = time(nullptr);
+  if (clock_is_set() && weather_retry_at > now) {
+    printf("Forecast fetch failed recently; not asking again for %lld minutes\n",
+           (long long)(weather_retry_at - now) / 60);
     return {};
   }
+  weather::Midday days[2];
+  https::Response response;
+  const esp_err_t err =
+      weather::fetchMidday(settings::get().latitude, settings::get().longitude, days, &response);
+  reached = response.status != 0;
+  if (err != ESP_OK) {
+    const int wait = response.retryAfterS > WEATHER_RETRY_S ? response.retryAfterS : WEATHER_RETRY_S;
+    weather_retry_at = time(nullptr) + wait;
+    printf("Failed to fetch the weather (HTTP %d); next try in %d minutes at the earliest\n",
+           response.status, wait / 60);
+    return {};
+  }
+  weather_retry_at = 0;
   for (const auto& day : days) {
     if (day.valid) {
       printf("Forecast for %04d-%02d-%02d 12:00: %.1f C, %s\n", day.date.year, day.date.month,
@@ -537,9 +609,10 @@ static weather::Midday fetch_weather(void) {
 }
 
 // Fetches the schedule and works out the next pickup day and which bins go out.
-static bool fetch_schedule(Schedule& schedule) {
+static bool fetch_schedule(Schedule& schedule, https::Response* response) {
   std::vector<CollectionDay> days;
-  if (!auckland_council::fetchCollectionDays(settings::get().councilAddressId, reference_year(), days)) {
+  if (!auckland_council::fetchCollectionDays(settings::get().councilAddressId, reference_year(), days,
+                                             response)) {
     printf("Failed to fetch collection dates for address ID %s\n", settings::get().councilAddressId);
     return false;
   }
@@ -652,6 +725,9 @@ static void full_refresh(int battery_pct) {
     return ms;
   };
   int wifi_ms = 0, clock_ms = 0, weather_ms = 0, schedule_ms = 0, update_ms = 0;
+  // Set when the schedule wasn't fetched on purpose (already fetched today, or
+  // the Council site is refusing requests), so there's nothing to retry.
+  bool no_retry = false;
 
   const IndoorReading sensor = read_sensor();
   weather::Midday forecast;
@@ -693,16 +769,40 @@ static void full_refresh(int battery_pct) {
     }
     if (clock_is_set()) last_clock_sync = time(nullptr);
     clock_ms = lap();
-    if (settings::get().useOnlineWeather) {
-      forecast = fetch_weather();
+    bool weather_reached = false;
+    if (wants_forecast()) {
+      forecast = fetch_weather(weather_reached);
     }
     weather_ms = lap();
+    // The Council site is asked at most once a day when all is well (see
+    // fetch_policy). New firmware always checks, to prove it can.
+    const Date today = clock_is_set() ? local_today() : Date{};
+    const char* address = settings::get().councilAddressId;
     Schedule schedule;
-    fetched = fetch_schedule(schedule);
+    bool council_answered = false;
+    if (fetch_policy::shouldFetch(today, address, last_schedule.valid ? last_schedule.fetchedAt : 0,
+                                  last_schedule.pickup, ota::isPendingVerify())) {
+      https::Response response;
+      fetched = fetch_schedule(schedule, &response);
+      fetch_policy::recordAttempt(today, address, response.status, response.retryAfterS);
+      const bool refused = fetch_policy::isRefusal(response.status);
+      if (clock_is_set()) stats::recordCouncilRequest(today, refused);
+      // Any answer other than a page without dates (which may be this
+      // firmware's parser) proves Wi-Fi, DNS and TLS work.
+      council_answered = response.status != 0 && response.status != 200;
+      no_retry = !fetched && (refused || response.retryAfterS > 0);
+    } else {
+      no_retry = true;
+    }
     schedule_ms = lap();
-    if (fetched) {
-      // New firmware has proven it can get online and fetch the schedule.
+    // New firmware is kept once it has shown it works: it fetched the
+    // schedule, or a server answered when the Council site refused it or
+    // wasn't asked. Otherwise the previous version is restored on the next
+    // restart. A refusal from the Council shouldn't roll back a good update.
+    if (fetched || council_answered || (no_retry && weather_reached)) {
       ota::markHealthy();
+    }
+    if (fetched) {
       maybe_update_firmware(battery_pct);
       update_ms = lap();
       schedule.fetchedAt = time(nullptr);
@@ -726,7 +826,7 @@ static void full_refresh(int battery_pct) {
 
   // Offline, or the fetch failed: a forecast fetched earlier may still cover
   // the right day.
-  if (!forecast.valid && settings::get().useOnlineWeather) forecast = cached_midday();
+  if (!forecast.valid && wants_forecast()) forecast = cached_midday();
 
   lap();
   refresh_display(online, forecast, sensor);
@@ -738,12 +838,44 @@ static void full_refresh(int battery_pct) {
     printf("New firmware %s couldn't fetch the schedule; the previous version will be "
            "restored on the next restart\n", ota::currentVersion());
   }
-  failed_refreshes = fetched ? 0 : failed_refreshes + 1;
-  next_refresh = schedule_next_refresh(fetched);
+  const bool ok = fetched || no_retry;
+  failed_refreshes = ok ? 0 : failed_refreshes + 1;
+  next_refresh = schedule_next_refresh(ok);
   struct tm next;
   localtime_r(&next_refresh, &next);
   printf("Next refresh at %04d-%02d-%02d %02d:%02d\n", next.tm_year + 1900, next.tm_mon + 1,
          next.tm_mday, next.tm_hour, next.tm_min);
+}
+
+// For a wake that isn't the timer: whether it came too soon after the last
+// redraw to be worth another (see QUICK_WAKE_S), so the board should go
+// straight back to sleep. Power on, a held PWR button and a computer that
+// keeps the board awake (flashing, the config page) always get a refresh.
+static bool check_quick_wake(bool button_wake) {
+  const esp_reset_reason_t reason = esp_reset_reason();
+  const time_t now = time(nullptr);
+  const bool soon = reason != ESP_RST_POWERON && clock_is_set() && last_redraw > 0 &&
+                    now >= last_redraw && now - last_redraw < QUICK_WAKE_S;
+  if (!soon || (button_wake && pwr_button_pressed())) {
+    quick_wakes = quick_button_wakes = 0;
+    return false;
+  }
+  // Waiting for USB also lets a computer see the log of a quick wake.
+  if (usb_host_present(1500) && settings::get().stayAwakeOnUsb) {
+    quick_wakes = quick_button_wakes = 0;
+    return false;
+  }
+  quick_wakes++;
+  printf("Quick wake %d in a row, %lld s after the last redraw (%s, PWR %s): back to sleep\n",
+         quick_wakes, (long long)(now - last_redraw),
+         button_wake ? "PWR button wake" : reset_reason_name(reason),
+         pwr_button_pressed() ? "held" : "released");
+  if (button_wake && ++quick_button_wakes >= QUICK_BUTTON_WAKES_MAX && !button_wake_off) {
+    button_wake_off = true;
+    printf("PWR keeps waking the board without being held: button wake off until the next "
+           "timer wake\n");
+  }
+  return true;
 }
 
 extern "C" void app_main(void) {
@@ -784,7 +916,7 @@ extern "C" void app_main(void) {
   gpio_config_t button = {};
   button.pin_bit_mask = 1ULL << PWR_BUTTON_PIN;
   button.mode = GPIO_MODE_INPUT;
-  // The Waveshare board has its own pull-up; the XIAO needs the internal one.
+  // Both boards have a pull-up resistor; the XIAO also turns on the internal one.
   button.pull_up_en = PWR_BUTTON_INTERNAL_PULLUP ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
   gpio_config(&button);
 
@@ -794,12 +926,37 @@ extern "C" void app_main(void) {
 
   // A timer wake before the refresh is due only reads the battery (the hourly
   // checks near empty, above). Any other wake (PWR button, power on, reset,
-  // flashing) always refreshes.
-  const bool timer_wake = esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_TIMER);
+  // flashing) refreshes, unless it's a quick wake (see QUICK_WAKE_S).
+  const uint32_t causes = esp_sleep_get_wakeup_causes();
+  const bool timer_wake = causes & BIT(ESP_SLEEP_WAKEUP_TIMER);
+  const bool button_wake = causes & BIT(ESP_SLEEP_WAKEUP_EXT1);
+  if (timer_wake) {
+    quick_wakes = quick_button_wakes = 0;
+    button_wake_off = false;
+  } else if (check_quick_wake(button_wake)) {
+    if (clock_is_set()) stats::endWake(local_today(), (uint32_t)(esp_timer_get_time() / 1000), false);
+    enter_deep_sleep();
+  }
+
   bool refreshed = false;
-  if (!timer_wake || time(nullptr) >= next_refresh) {
+  if (!settings::isConfigured(settings::get())) {
+    // Nothing to fetch until it's set up on the config page, which restarts
+    // the board. Keep the setup screen up and check the battery daily.
+    printf("Not set up yet: no Wi-Fi network or Council address. Showing the setup screen.\n");
+    if (!timer_wake || !setup_screen_up) {
+      if (display().showSetupScreen() == ESP_OK) {
+        setup_screen_up = true;
+        last_redraw = time(nullptr);
+      } else {
+        printf("Failed to update the display\n");
+      }
+    }
+    next_refresh = time(nullptr) + 24 * 60 * 60;
+  } else if (!timer_wake || time(nullptr) >= next_refresh) {
+    setup_screen_up = false;
     full_refresh(battery_pct);
     refreshed = true;
+    last_redraw = time(nullptr);
   }
 
   // Log this wake's working time, before any time spent staying awake for a

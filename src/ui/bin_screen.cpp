@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -212,6 +213,25 @@ lv_obj_t* createChargeScreen(const Theme& theme) {
   constexpr int centre = WEATHER_X + 42;
   const int next = placeText(addLabel(screen, theme.plugIn, theme.smallFont, ink), theme, centre, WEATHER_Y + 14);
   placeText(addLabel(screen, theme.usbC, theme.smallFont, ink), theme, centre, next + 10);
+  return screen;
+}
+
+lv_obj_t* createSetupScreen(const char* url) {
+  // Just the QR code, as big as the screen allows. Always black on white,
+  // whatever the theme, since not every phone reads a light-on-dark code.
+  // lv_qrcode draws whole pixels per module and centres the code, so the
+  // settings page's address (33 modules) gets 6px modules: 198px, with the
+  // white screen edge as the quiet zone.
+  lv_obj_t* screen = lv_obj_create(nullptr);
+  lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
+  lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+  lv_obj_set_scrollable(screen, false);
+  lv_obj_t* code = lv_qrcode_create(screen);
+  lv_qrcode_set_size(code, 200);
+  lv_qrcode_set_dark_color(code, lv_color_black());
+  lv_qrcode_set_light_color(code, lv_color_white());
+  lv_qrcode_update(code, url, strlen(url));
+  lv_obj_set_pos(code, 0, 0);
   return screen;
 }
 

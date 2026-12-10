@@ -20,7 +20,8 @@ constexpr int MIDDAY = 12;
 
 }  // namespace
 
-esp_err_t fetchMidday(double latitude, double longitude, Midday (&days)[2]) {
+esp_err_t fetchMidday(double latitude, double longitude, Midday (&days)[2],
+                      https::Response* response) {
   char url[256];
   snprintf(url, sizeof(url),
            // Plain HTTP: Open-Meteo's servers are in Germany, and a TLS
@@ -37,7 +38,7 @@ esp_err_t fetchMidday(double latitude, double longitude, Midday (&days)[2]) {
                                    body.append(data, len);
                                    return true;
                                  },
-                                 TIMEOUT_MS),
+                                 TIMEOUT_MS, response),
                       TAG, "request failed");
 
   // {"hourly":{"time":["2026-10-12T00:00",...],"temperature_2m":[12.2,...],

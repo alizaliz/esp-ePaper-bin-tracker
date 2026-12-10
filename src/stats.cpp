@@ -21,7 +21,10 @@ struct DayStats {
   uint8_t day;
   uint16_t millivolts;  // latest battery reading that day
   uint8_t percent;
-  uint8_t pad;
+  // Council website requests: the count in the low 4 bits, refusals in the
+  // high 4, each capped at 15 (the firmware allows 4 a day). Was padding, so
+  // older logs read as 0 and the layout is unchanged.
+  uint8_t council;
   uint32_t wakes;
   uint32_t awakeMs;
   uint32_t wifiMs;
@@ -50,6 +53,11 @@ bool sameDay(const DayStats& a, const DayStats& b) {
 uint32_t dayNumber(const DayStats& d) { return d.year * 10000u + d.month * 100u + d.day; }
 
 bool hasData(const DayStats& d) { return d.year != 0 && (d.wakes || d.millivolts); }
+
+uint8_t addCouncil(uint8_t a, uint8_t b) {
+  const int requests = (a & 0x0f) + (b & 0x0f), refused = (a >> 4) + (b >> 4);
+  return (uint8_t)((requests > 15 ? 15 : requests) | (refused > 15 ? 15 : refused) << 4);
+}
 
 // Adds the pending totals into the saved log and clears them.
 void flush() {
@@ -84,6 +92,7 @@ void flush() {
     entry->millivolts = pending.millivolts;
     entry->percent = pending.percent;
   }
+  entry->council = addCouncil(entry->council, pending.council);
   entry->wakes += pending.wakes;
   entry->awakeMs += pending.awakeMs;
   entry->wifiMs += pending.wifiMs;
@@ -124,6 +133,12 @@ void recordWifi(const Date& today, int milliseconds) {
   if (sameDay(pending, today)) pending.wifiMs += milliseconds;
 }
 
+void recordCouncilRequest(const Date& today, bool refused) {
+  std::lock_guard<std::mutex> guard(lock);
+  startDay(today);
+  if (sameDay(pending, today)) pending.council = addCouncil(pending.council, refused ? 0x11 : 0x01);
+}
+
 void endWake(const Date& today, uint32_t awake_ms, bool save) {
   std::lock_guard<std::mutex> guard(lock);
   startDay(today);
@@ -151,6 +166,8 @@ cJSON* toJson() {
     cJSON_AddNumberToObject(day, "wakes", d.wakes);
     cJSON_AddNumberToObject(day, "awakeMs", d.awakeMs);
     cJSON_AddNumberToObject(day, "wifiMs", d.wifiMs);
+    cJSON_AddNumberToObject(day, "council", d.council & 0x0f);
+    cJSON_AddNumberToObject(day, "councilRefused", d.council >> 4);
     cJSON_AddItemToArray(days, day);
   }
   return days;

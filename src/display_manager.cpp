@@ -69,6 +69,11 @@ esp_err_t DisplayManager::showChargeScreen() {
   return present(createChargeScreen(themes::at(settings::get().theme)));
 }
 
+esp_err_t DisplayManager::showSetupScreen() {
+  ESP_RETURN_ON_ERROR(initLvgl(), TAG, "LVGL init failed");
+  return present(createSetupScreen(settings::pageUrl()));
+}
+
 esp_err_t DisplayManager::present(lv_obj_t* screen) {
   lv_screen_load(screen);
   lv_refr_now(display_);

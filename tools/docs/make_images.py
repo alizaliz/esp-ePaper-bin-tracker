@@ -17,7 +17,7 @@ from pathlib import Path
 
 PREVIEW = Path("tools/preview/out")
 OUT = Path("docs/images")
-PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "charge"]
+PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "charge", "setup"]
 # Other themes' screens, from tools/preview/out/themes/<key>/
 THEME_PREVIEWS = {"cyber": ["upcoming", "tonight", "today"], "formal": ["upcoming", "tonight", "today"],
                   "kawaii": ["upcoming", "tonight", "today"],

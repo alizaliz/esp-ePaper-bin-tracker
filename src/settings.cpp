@@ -14,6 +14,10 @@
 #else
 #include "config.example.h"
 #endif
+// Older copies of config.h don't define it.
+#ifndef SETTINGS_PAGE_URL
+#define SETTINGS_PAGE_URL "https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"
+#endif
 #include "storage.h"
 #include "ui/theme.h"
 
@@ -97,11 +101,17 @@ std::string validate(const Settings& s) {
   for (const char* p = s.councilAddressId; *p; ++p) {
     if (*p < '0' || *p > '9') return "Council address ID must be digits only";
   }
-  if (!std::isfinite(s.latitude) || s.latitude < -90 || s.latitude > 90) {
-    return "Latitude must be between -90 and 90";
+  // No location (both NAN) is allowed: the board just skips the forecast.
+  if (std::isnan(s.latitude) != std::isnan(s.longitude)) {
+    return "Set both latitude and longitude, or neither";
   }
-  if (!std::isfinite(s.longitude) || s.longitude < -180 || s.longitude > 180) {
-    return "Longitude must be between -180 and 180";
+  if (!std::isnan(s.latitude)) {
+    if (!std::isfinite(s.latitude) || s.latitude < -90 || s.latitude > 90) {
+      return "Latitude must be between -90 and 90";
+    }
+    if (!std::isfinite(s.longitude) || s.longitude < -180 || s.longitude > 180) {
+      return "Longitude must be between -180 and 180";
+    }
   }
   if (s.binNightHour < 0 || s.binNightHour > 23) return "Bin night hour must be 0 to 23";
   if (s.lowBatteryPercent < MIN_LOW_BATTERY_PERCENT || s.lowBatteryPercent > MAX_LOW_BATTERY_PERCENT) {
@@ -192,10 +202,24 @@ void load() {
       storage::erase(KEY_V1);
       ESP_LOGI(TAG, "converted saved settings to the current format");
     }
+    return;
+  }
+
+  // Nothing saved. If this build has Wi-Fi and an address built in (from a
+  // local src/config.h), save them, so an update to a release build, which
+  // has none, doesn't lose them.
+  if (isConfigured(current) && save(current).empty()) {
+    ESP_LOGI(TAG, "saved the built-in settings");
   }
 }
 
 const Settings& get() { return current; }
+
+bool isConfigured(const Settings& s) { return s.wifiSsid[0] != '\0' && s.councilAddressId[0] != '\0'; }
+
+bool hasLocation(const Settings& s) { return !std::isnan(s.latitude) && !std::isnan(s.longitude); }
+
+const char* pageUrl() { return SETTINGS_PAGE_URL; }
 
 std::string save(const Settings& updated) {
   std::string error = validate(updated);
@@ -218,8 +242,14 @@ cJSON* toJson(const Settings& s) {
   cJSON_AddBoolToObject(json, "wifiPasswordSet", s.wifiPassword[0] != '\0');
   cJSON_AddStringToObject(json, "councilAddressId", s.councilAddressId);
   cJSON_AddBoolToObject(json, "useOnlineWeather", s.useOnlineWeather);
-  cJSON_AddNumberToObject(json, "latitude", s.latitude);
-  cJSON_AddNumberToObject(json, "longitude", s.longitude);
+  // null when no location is set
+  if (hasLocation(s)) {
+    cJSON_AddNumberToObject(json, "latitude", s.latitude);
+    cJSON_AddNumberToObject(json, "longitude", s.longitude);
+  } else {
+    cJSON_AddNullToObject(json, "latitude");
+    cJSON_AddNullToObject(json, "longitude");
+  }
   cJSON_AddNumberToObject(json, "binNightHour", s.binNightHour);
   cJSON_AddNumberToObject(json, "lowBatteryPercent", s.lowBatteryPercent);
   cJSON_AddBoolToObject(json, "displayFlip", s.displayFlip);
@@ -293,6 +323,11 @@ std::string applyJson(const cJSON* json, Settings& s) {
   };
   for (const NumberField& f : numbers) {
     if ((item = cJSON_GetObjectItem(json, f.name)) != nullptr) {
+      // null clears the location
+      if (f.asDouble && cJSON_IsNull(item)) {
+        *f.asDouble = NAN;
+        continue;
+      }
       if (!cJSON_IsNumber(item)) return std::string(f.name) + " must be a number";
       if (f.asDouble) *f.asDouble = item->valuedouble;
       if (f.asFloat) *f.asFloat = static_cast<float>(item->valuedouble);

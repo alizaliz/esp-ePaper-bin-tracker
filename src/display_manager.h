@@ -17,6 +17,7 @@ class DisplayManager {
  public:
   esp_err_t show(const BinScreenData& data);
   esp_err_t showChargeScreen();
+  esp_err_t showSetupScreen();
 
  private:
   esp_err_t present(lv_obj_t* screen);

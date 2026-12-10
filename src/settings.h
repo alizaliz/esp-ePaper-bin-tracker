@@ -13,7 +13,7 @@ struct Settings {
   char wifiPassword[65];
   char councilAddressId[24];
   bool useOnlineWeather;
-  double latitude;
+  double latitude;   // NAN, with longitude, until a location is set
   double longitude;
   int binNightHour;
   bool unusedBinNightLed;  // was the bin night LED blink; kept so saved settings keep their layout
@@ -45,8 +45,20 @@ const Settings& get();
 // They take effect after a restart.
 std::string save(const Settings& updated);
 
-// Forgets the saved settings, going back to the config.h defaults.
+// Forgets the saved settings, going back to the defaults built into the
+// firmware. Release builds have no Wi-Fi, address or location, so the board
+// shows the setup screen until it's set up again.
 esp_err_t reset();
+
+// Whether the board has what it needs to fetch the schedule: a Wi-Fi network
+// and a Council address. Until then it shows the setup screen.
+bool isConfigured(const Settings& s);
+
+// Whether a weather location is set.
+bool hasLocation(const Settings& s);
+
+// The config page's address, for the setup screen's QR code.
+const char* pageUrl();
 
 // JSON for the config page. The Wi-Fi password is never included, only
 // whether one is set.

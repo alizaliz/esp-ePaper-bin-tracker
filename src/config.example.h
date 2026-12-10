@@ -22,9 +22,10 @@
 // onboard sensor's temperature (indoors).
 #define USE_ONLINE_WEATHER 1
 
-// Location for the online weather, in decimal degrees.
-#define WEATHER_LATITUDE -36.85
-#define WEATHER_LONGITUDE 174.76
+// Location for the online weather, in decimal degrees. NAN for none: the
+// board shows the indoor temperature until it's set on the config page.
+#define WEATHER_LATITUDE NAN
+#define WEATHER_LONGITUDE NAN
 
 // The evening before a pickup, the device wakes at this hour (24h, local
 // time) and shows TONIGHT as a reminder to put the bins out.
@@ -55,6 +56,10 @@
 // GitHub repository whose releases provide firmware updates. Not a setting
 // on the config page; change it here if you publish your own fork.
 #define UPDATE_REPOSITORY "alizaliz/esp-ePaper-bin-tracker"
+
+// The config page, shown as a QR code on the setup screen until the board has
+// Wi-Fi and an address. Change it if you publish your own fork.
+#define SETTINGS_PAGE_URL "https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"
 
 // 1: stay awake while a computer is connected over USB, so the board can be
 // flashed and monitored without entering download mode. Set to 0 to test real

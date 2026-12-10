@@ -13,8 +13,9 @@ mkdir -p "$BUILD/lvgl" "$OUT"
 CFLAGS=(-O2 -DLV_CONF_INCLUDE_SIMPLE -Itools/preview -I"$LVGL" -Isrc -w)
 for dir in components/*/; do CFLAGS+=(-I"${dir%/}"); done
 
-# LVGL is compiled once and reused.
-if [ ! -f "$BUILD/liblvgl.a" ]; then
+# LVGL is compiled once and reused, until lv_conf.h changes.
+if [ ! -f "$BUILD/liblvgl.a" ] || [ tools/preview/lv_conf.h -nt "$BUILD/liblvgl.a" ]; then
+  rm -f "$BUILD"/lvgl/*.o
   echo "Building LVGL (first run only)..."
   export BUILD CFLAGS_STR="${CFLAGS[*]}"
   find "$LVGL/src" -name '*.c' -print0 | xargs -0 -n 1 -P 8 sh -c \
