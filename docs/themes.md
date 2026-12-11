@@ -46,25 +46,102 @@ To redraw the sheets after a change, run `tools/preview/run.sh`, then `python3 t
 
 ## Brief for artists
 
-This is everything a theme's art and lettering has to fit. It applies to new themes and to redrawing the current ones.
+This is what a theme's art, lettering and layout have to do. It applies to new themes and to redrawing the current ones. A theme can use the standard layout, filling its slots, or lay out its own screen. Either way, the screen has to show the same things, and the art has to survive being shown at its real size in black and white.
+
+### The display
+
+- **Size:** 200×200 pixels on a panel about 27.6mm square, about 184 pixels per inch. One pixel is about 0.14mm, so a 2px line is about as thick as a fine pen line.
+- **Colours:** black and white only. No greys, no colour and no anti-aliasing: every pixel is ink or paper.
+- **Distance:** it's read at a glance, often from a few steps away, so the pickup day and whether it's bin night matter more than detail.
+- **Still:** it redraws a couple of times a day, with no animation. Everything has to work as a still picture.
+- **E-paper:** contrast is lower than on a monitor, and lines look a little lighter. Always check art on the real panel before calling it finished.
+
+### What the screen must show
+
+Every theme has to show all of this, whatever the layout. The parts that draw each item are described in [Screen layout](#screen-layout).
+
+| What | When | Requirements |
+| --- | --- | --- |
+| **The pickup day**, "THU 9" (widest: "WED 30") | Always, except bin night and collection day in the standard heading | The largest, clearest text on the screen: capitals at least 18px tall |
+| **Bin night and collection day** | The evening before a pickup ("Tonight"), and the pickup day ("Today") | Must look obviously different from an ordinary day across a room: a loud word, plus something big, such as a filled panel, a different mascot pose or burst lines. Most important signal on the screen. |
+| **The bins going out** | Always: 1 to 3 of rubbish, recycling and food scraps | Each recognisable on its own at small size. The worst case is all three side by side. |
+| **An intro**, such as "Bins out" | Ordinary days | Small text with the day |
+| **Out of date** | The schedule couldn't be checked recently | A different intro ("Last known..."), the out-of-date status icon and the worried face |
+| **Status icons** | Offline, low battery or out of date, any combination | Up to three at once; small but distinct |
+| **The forecast** | When there's a forecast: 8 kinds of sky, and the midday temperature from "-9°" to "99°" | An icon per sky that can be told apart at a glance (drizzle from rain, cloudy from fog); the temperature has to stay readable over or beside it |
+| **The indoor temperature** | No forecast: the board's own sensor, "9°" and "inside", or "--°" with no reading | Takes the forecast's place |
+| **The mascot** | Always: a face for the day | Ordinary faces change daily; bin night, collection day, worried and sleepy have their own. A theme can make it small, but needs one. |
+| **The charge screen** | The battery is flat | "Battery flat", the charge word, the battery icon, the sleepy face and "Plug me in"/"USB-C" |
+
+Optionally, a layout can also name the bins under their icons, give the forecast in words ("Mostly sunny") and add fixed phrases or decorative art.
+
+The previews render every state, including the worst cases: the widest day with all three bins, all three status icons with and without a forecast, no temperature at all, and the charge screen. A layout has to work in all of them.
+
+Order of importance, for size and placement: the day and whether it's bin night, then the bins, then the weather, then the mascot and decoration, then the status icons.
+
+### Designing a layout
+
+1. **Mock up every state at 1×**, as 200×200 black-and-white images: an ordinary day, bin night, collection day, out of date with all three status icons, no forecast, and the charge screen. Concept sheets at large sizes are useful for the look, but a layout only works once it fits at 1×.
+2. **Leave a margin** of at least 4px from the screen's edges, and keep 3px or more between text and lines.
+3. **List the parts**, with their positions, for `layout.screen`. A developer can do this from the mockups.
+
+What the device can and can't do today:
+
+- **Text comes from fonts,** drawn by the device in one line per part. Never put words in images: they can't be translated, change size or be checked.
+- **The heading** draws the intro and day on ordinary days, and only the loud word on bin night and collection day, centred on one point. Other words, such as "Tonight" under the day, can be separate `text` parts shown only in some states.
+- **The bins** part shows only the bins going out, centred in a row (or a diagonal). There's no "not this week" picture of the other bins yet.
+- **White is see-through.** Overlapping art shows whatever is under it through its white areas. To put one thing in front of another, such as paws over a box's edge, the art underneath must leave a gap there. The temperature is the exception: it gets a patch of paper behind it.
+- **Images in a group share one size:** all the faces, all the weather icons, all the bins, all the status icons, and both panels. Choose each group's size in `art.sizes`.
+- **The charge screen** uses the positions of the first panel, heading, mascot and weather parts.
+- **On the loud panel,** the heading and the bins are drawn in the background colour so they can sit on solid ink. Turn this off per part if the loud panel isn't filled.
+
+Ask a developer if the design needs something on this list: most are small changes.
+
+### Art quality
+
+The device shows exactly the pixels in the pack. These guidelines are what makes the difference between art that looks crisp at 200×200 and art that looks muddy.
+
+**Work on the pixel grid**
+- The best results come from drawing, or at least finishing, each image at 1× size. Art delivered at 2×–8× is averaged down, which keeps proportions but loses thin lines and makes curves uneven. Convert it, then clean up the 1× result by hand and deliver that as final; keep the large version as the source.
+- Pixel art drawn on a grid looks crispest when the grid divides the image size exactly (Kawaii pixel uses 3×, Arcade 4×).
+
+**Lines**
+- Use a consistent line weight across the theme: 2px for outlines, 3px for the most important shapes (bins, the panel), and 1px only for small interior details.
+- On dark themes, white lines on black look thinner: go a pixel heavier.
+- Curves should step evenly (runs of 1, 1, 2, 2, 3 pixels, not 1, 3, 1, 2). Remove doubled pixels and little "L" corners on curves.
+- Straight diagonals look cleanest at 45° or 2:1 slopes. Other angles look jagged at this size.
+
+**Shapes and detail**
+- Each icon must read from its outline alone: fill it solid black and check you can still tell what it is. Bins that share a shape need big, bold symbols on them, or labels.
+- Details smaller than 2px vanish or look like dust. At an 84px face, make eyes at least 4px across and mouths at least 3px.
+- Keep the mascot's head and body in exactly the same place in every face, so only the expression changes from day to day.
+- Solid black areas are crisp and striking on e-paper. Use them for emphasis (the loud panel, filled bins), but keep fine detail away from large black areas.
+
+**Greys and shading**
+- The panel can only fake grey with patterns. Draw tone as screentone, dithering or hatching, or deliver greys and set the image to `ordered` or `diffuse` (see [Converting to black and white](#converting-to-black-and-white)). Otherwise, greys are rounded to black or white.
+- Ordered dither (`ordered`) gives even, screentone-like tone and is the calmest on e-paper. Error diffusion (`diffuse`) suits detailed, photographic art.
+- Keep tone areas at least about 6×6px, give them an outline, and never put tone behind text or thin lines.
+- Two or three tone levels (25%, 50%, 75%) are plenty. More levels look like noise.
+
+**Consistency**
+- One set of rules across the theme: line weight, corner roundness, perspective, level of detail and amount of black.
+- Icons in a set (weather, bins, status) should feel the same weight and sit on the same baseline.
+
+**Text and art together**
+- Keep a clear margin around text, at least 3px, and no tone or busy art behind it.
+- Use fonts designed for screens at small sizes. At 12px capitals and below, a 1-bit pixel font, or a simple, sturdy sans, stays crisp; thin serifs and light weights break up.
+
+**Checking**
+- Run the previews (2× scale) and also view them at real size: about 2.8cm across on a screen.
+- Flash and look at the real panel before signing off.
+
+### Standard layout
+
+The standard layout is the one every theme used before themes could lay out their own screen. Its slots have fixed sizes and places:
 
 ![Screen layout: where each image sits, and what is drawn over it](images/themes/layout.svg)
 
-### The screen
-
-- The panel is 200×200 pixels, about 1.5 inches across. It shows only black and white: no greys and no colour.
-- Every image is shown at its exact size, in pixels. In the standard layout each slot has a fixed size and place (see the diagram); a theme with its own layout sets both. Deliver each image at that size or a whole multiple of it (2×, 4×, 8×); larger images are averaged down to size when the pack is built. Pixel art looks crispest drawn at 1× or on a grid that divides the size exactly (Kawaii pixel uses 3×, Arcade 4×).
-- **Shading:** either draw it as dithering, dot screentone or hatching (Manga's dot screentone is a good example), or deliver greys and have the pack builder dither them (see [Converting to black and white](#converting-to-black-and-white)). Without that, greys are rounded to black or white.
-- **Lines:** make main outlines at least 2px thick; 1px lines are fine for small details. Very thin or isolated pixels can look broken on e-paper.
-- **The edges:** leave a margin so nothing touches the screen's edges; the slot positions already allow for this.
-
-### Colours
-
-- Draw every image in **black ink on white**. White means transparent: the screen's background shows through.
-- In a **dark theme** (Cyber, Arcade) the device turns ink white and the background black. Still deliver black on white; the theme sheets show the result.
-- Text and bins on the **loud panel** are drawn in the background colour, so the loud panel's body must be solid ink behind them.
-
-### Speech panel (2 images, 184×108)
+#### Speech panel (2 images, 184×108)
 
 - It sits at the top of the screen, at (8, 4).
 - **The tail** points down and left to the mascot; it must reach the bottom of the image around x 15–40.
@@ -76,7 +153,7 @@ This is everything a theme's art and lettering has to fit. It applies to new the
   - a **loud** version for TONIGHT and TODAY. Make it filled solid (a shout burst, an inverted box, and so on).
 - The theme can put the intro line **on the top border**, like a title. The device clears a strip behind the text, so leave the top border plain there.
 
-### Mascot (84×84 each)
+#### Mascot (84×84 each)
 
 - It sits at the lower left, at (8, 112).
 - It needs one face per mood, and at least one in each group:
@@ -93,29 +170,29 @@ This is everything a theme's art and lettering has to fit. It applies to new the
 - Up to three 22×22 status icons stack just right of the mascot, at the image's x 82–84 and y 4–76. Keep the last 2px column on the right fairly empty.
 - Props such as sweat drops, notes, Zzz and sparkles go inside the 84×84 square.
 
-### Weather (8 images, 84×70)
+#### Weather (8 images, 84×70)
 
 - In order: clear, partly cloudy, cloudy, fog, drizzle, rain, snow and thunder.
 - It sits at the lower right, at (112, 116).
 - The midday temperature (such as "18°") is written over the **lower left**, on a background-coloured patch about 50×33 px. That covers about the image's x 0–38, y 43–70, or x 0–50 when all three status icons show. Put the main shape top right; rain and snow can run under the patch.
 - The eight must still be easy to tell apart at a glance: drizzle from rain, cloudy from fog.
 
-### Bins (3 images, 34×34)
+#### Bins (3 images, 34×34)
 
 - Rubbish, recycling and food scraps.
 - They need three clearly different shapes, since they show side by side at a small size.
 - On the loud panel they are drawn in the background colour on solid ink, so they need to read inverted too.
 
-### Status icons (3 images, 22×22)
+#### Status icons (3 images, 22×22)
 
 - Offline, low battery, and out of date.
 - The battery icon also shows under CHARGE on the charge screen.
 
 ### Lettering
 
-The device draws all text with fonts, so never put words into the images. A theme has four font slots:
+The device draws all text with fonts, so never put words into the images. A theme has four font slots. A theme with its own layout needs the same characters, plus any used by its other words (bin labels, sky words and phrases), and its own widths:
 
-| Font | Size | Characters | Widest text it must fit |
+| Font | Size | Characters | Widest text it must fit (in the standard layout) |
 | --- | --- | --- | --- |
 | Day | capitals about 22–30px tall | `A–Z 0–9 - °`, space, and any punctuation in the charge word | "WED 30" and the charge word ("CHARGE!") in 160px; the indoor temperature ("-9°") |
 | Loud (optional, else the day font) | about the same | `A–Z`, space, and `!` if used | "TONIGHT!" in 160px |
@@ -146,10 +223,11 @@ The device draws all text with fonts, so never put words into the images. A them
 
 ### What to deliver
 
-- **Images:** one PNG per image, with the same file name as the exported pack, at the slot's size or a whole multiple of it. Black and white with no anti-aliasing gives exactly what you drew. Greys and partial transparency are rounded and flagged on import, unless the image is set to be dithered.
-- **Sources:** optionally, the source files (PSD, Aseprite, SVG) for later edits.
+- **Layout** (for a theme with its own layout): a 1× mockup of each state in [Designing a layout](#designing-a-layout), with each group's image size.
+- **Images:** one PNG per image, with the same file name as the exported pack, at its size or a whole multiple of it. Black and white with no anti-aliasing gives exactly what you drew. Greys and partial transparency are rounded and flagged on import, unless the image is set to be dithered.
+- **Sources:** the source files (PSD, Aseprite, SVG, or the large versions of downscaled art) for later edits.
 - **Fonts:** the font files with their licences, or links to them.
-- **Phrases:** the wording, as text.
+- **Phrases:** the wording, as text, including any bin labels, sky words and other phrases the layout shows.
 
 ### Workflow
 
