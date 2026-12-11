@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "lvgl.h"
 
@@ -41,27 +42,67 @@ struct Theme {
   // like a title.
   bool introOnBorder;
 
-  // Where things go on the 200x200 screen. A pack can move them; these are
-  // the defaults (the same as in tools/themes/build_pack.py).
-  struct Layout {
-    int bubbleX = 8, bubbleY = 4;
-    int bubbleCentreX = 92;  // middle of the bubble's body, from its left edge
-    int binStep = 42;        // between the bin icons' centres
-    int mascotX = 8, mascotY = 112;
-    int weatherX = 112, weatherY = 116;
-    int statusX = 90, statusY = 116, statusStep = 25;  // stacked status icons
-    // The forecast temperature, from the weather icon's top left. crowdedX is
-    // used when a third status icon sits where the label usually starts.
-    int temperatureX = -8, temperatureCrowdedX = 3, temperatureY = 46;
-  } layout;
+  // The main screen, as a list of parts drawn in order, later ones on top.
+  // Each part can be limited to some states (`when`). Positions are in
+  // pixels on the 200x200 screen. The default list, which every theme used
+  // before themes could set their own, is in tools/themes/build_pack.py.
+  struct Element {
+    enum Kind : uint8_t {
+      Panel,    // the speech panel (bubble or bubbleLoud) with its top left at x, y
+      Heading,  // intro and day, or the loud word: centred on x, spaced from y (Spacing)
+      Bins,     // the bins going out, centred on x; at y, or below the heading
+      Mascot,   // the day's face, top left at x, y
+      Status,   // status icons that apply, from x, y, each one step on
+      Weather,  // forecast icon at x, y, its temperature at dx, dy from it
+      Sky,      // the forecast in words (skyWords)
+      Text,     // a fixed phrase
+      Art,      // a fixed image, top left at x, y
+    };
+    // States, for `when` and `unless`.
+    enum State : uint16_t {
+      Tonight = 1 << 0,     // bin night
+      Today = 1 << 1,       // collection day
+      Loud = 1 << 2,        // tonight or today
+      Stale = 1 << 3,       // the schedule may be out of date
+      Offline = 1 << 4,     // this refresh didn't get online
+      LowBattery = 1 << 5,
+      Forecast = 1 << 6,    // there's a forecast (otherwise the indoor temperature)
+      Problem = 1 << 7,     // offline, low battery or stale: a status icon shows
+    };
+    // Text alignment for Sky and Text, and the bin labels: x is the left
+    // edge, the centre or the right edge; the top of the capitals is at y.
+    enum Align : uint8_t { Left, Centre, Right };
+    enum FontSlot : uint8_t { DayFont, LoudFont, TemperatureFont, SmallFont };
 
-  // Art. Sizes are fixed by the layout.
-  const lv_image_dsc_t* bubble;      // 184x108, around the pickup day; tail towards the mascot
-  const lv_image_dsc_t* bubbleLoud;  // 184x108, filled with ink, for tonight and today
-  const lv_image_dsc_t* bins[3];     // 34x34: rubbish, recycling, food scraps
-  const lv_image_dsc_t* weather[8];  // 84x70, in Sky order from Clear to Thunder
+    Kind kind;
+    uint16_t when;    // drawn only if all these states hold
+    uint16_t unless;  // and none of these
+    int16_t x, y;
+    // Bins: between icons' centres. Status: from one icon to the next.
+    int16_t stepX, stepY;
+    // Weather: the temperature, from the icon's top left; crowdedX is used
+    // instead of dx when three status icons are showing. Bins: the label's
+    // capitals start dy below the icons.
+    int16_t dx, dy, crowdedX;
+    bool belowHeading;  // Bins: y is from the heading's last baseline
+    bool labels;        // Bins: name each bin below it (binLabels)
+    bool cutOut;        // Heading, Bins: in the paper colour on loud days, cut out of the loud panel
+    Align align;
+    FontSlot font;
+    const char* text;             // Text
+    const lv_image_dsc_t* image;  // Art
+  };
+  const Element* screen;
+  size_t screenCount;
 
-  // The mascot, 84x84. Ordinary days pick from `ordinary`, never the same two
+  // Art. Sizes are the theme's own (the defaults are in docs/themes.md),
+  // but each group's images share one size.
+  const lv_image_dsc_t* bubble;      // around the pickup day; tail towards the mascot
+  const lv_image_dsc_t* bubbleLoud;  // filled with ink, for tonight and today
+  const lv_image_dsc_t* bins[3];     // rubbish, recycling, food scraps
+  const lv_image_dsc_t* weather[8];  // in Sky order from Clear to Thunder
+
+  // The mascot. Ordinary days pick from `ordinary`, never the same two
   // days running; bin night and collection day pick from their own sets.
   const lv_image_dsc_t* const* ordinary;
   size_t ordinaryCount;
@@ -72,7 +113,7 @@ struct Theme {
   const lv_image_dsc_t* worried;  // offline or out of date
   const lv_image_dsc_t* sleepy;   // low battery, and the charge screen
 
-  // Status icons, 22x22.
+  // Status icons.
   const lv_image_dsc_t* offline;
   const lv_image_dsc_t* battery;
   const lv_image_dsc_t* stale;
@@ -87,6 +128,10 @@ struct Theme {
   const char* charge;       // charge screen, dayFont
   const char* plugIn;       // charge screen, smallFont
   const char* usbC;         // charge screen, smallFont
+  // Optional words, needed only by a theme whose screen shows them: the
+  // bins' names (in bins order) and the forecast (in weather order).
+  const char* binLabels[3];
+  const char* skyWords[8];
 
   lv_color_t ink() const { return dark ? lv_color_white() : lv_color_black(); }
   lv_color_t paper() const { return dark ? lv_color_black() : lv_color_white(); }

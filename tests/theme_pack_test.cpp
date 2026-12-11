@@ -111,6 +111,61 @@ void testDamage() {
   }
 }
 
+// The data of the entry with this name, or nullptr.
+uint8_t* entryData(Copy& c, const char* name, uint32_t* size = nullptr) {
+  const uint32_t count = c.bytes()[6] | c.bytes()[7] << 8;
+  for (uint32_t i = 0; i < count; ++i) {
+    const uint8_t* e = c.bytes() + 16 + i * 16;
+    if (strcmp(reinterpret_cast<const char*>(c.bytes() + u32(e)), name) == 0) {
+      if (size != nullptr) *size = u32(e + 12);
+      return c.bytes() + u32(e + 8);
+    }
+  }
+  return nullptr;
+}
+
+// The screen's parts: the default list loads as written, and parts that
+// are unknown, out of range or missing what they need are refused.
+void testScreen() {
+  using Element = Theme::Element;
+  const theme_pack_t& pack = *theme_catalog[0].pack;
+  {
+    Copy c(pack);
+    auto loaded = c.load();
+    CHECK(loaded != nullptr);
+    if (loaded) {
+      const Theme& t = loaded->theme();
+      CHECK(t.screenCount == 6);
+      CHECK(t.screen[0].kind == Element::Panel && t.screen[0].x == 8 && t.screen[0].y == 4);
+      CHECK(t.screen[1].kind == Element::Heading && t.screen[1].cutOut);
+      CHECK(t.screen[2].kind == Element::Bins && t.screen[2].belowHeading && t.screen[2].stepX == 42);
+      CHECK(t.screen[5].kind == Element::Weather && t.screen[5].dx == -8 && t.screen[5].crowdedX == 3);
+      CHECK(t.screen[4].when == 0 && t.screen[4].unless == 0);
+    }
+  }
+  auto refused = [&](const char* name, auto change) {
+    Copy c(pack);
+    uint32_t size = 0;
+    uint8_t* data = entryData(c, name, &size);
+    CHECK(data != nullptr);
+    if (data == nullptr) return;
+    change(data, size);
+    c.reseal();
+    std::string error;
+    const bool ok = theme_pack::load(c.bytes(), c.size, error) != nullptr;
+    if (ok) printf("changed %s still loaded\n", name);
+    CHECK(!ok);
+  };
+  auto number = [](int32_t value) { return [value](uint8_t* d, uint32_t) { memcpy(d, &value, 4); }; };
+  refused("screen.0.draw", [](uint8_t* d, uint32_t) { d[0] = 'z'; });  // an unknown part
+  refused("screen.count", number(0));
+  refused("screen.count", number(65));
+  refused("screen.count", number(7));  // more parts than there are
+  refused("screen.count", number(2));  // no mascot or weather left
+  refused("screen.0.x", number(1000));
+  refused("screen.3.draw", [](uint8_t* d, uint32_t) { memcpy(d, "panel", 6); });  // no mascot
+}
+
 // Random changes, resealed so they get past the checksum: the loader must
 // refuse the pack or load it, never read outside it.
 void testFuzz() {
@@ -152,6 +207,7 @@ void testFuzz() {
 int main() {
   testBuiltIn();
   testDamage();
+  testScreen();
   testFuzz();
   if (failures) {
     printf("%d theme pack checks failed\n", failures);

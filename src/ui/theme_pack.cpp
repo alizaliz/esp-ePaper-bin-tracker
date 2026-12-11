@@ -138,6 +138,116 @@ bool readImage(const Reader& pack, const Entry& e, lv_image_dsc_t& out, std::str
   return true;
 }
 
+
+const char* const BIN_NAMES[] = {"rubbish", "recycling", "food"};
+const char* const SKY_NAMES[] = {"clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"};
+constexpr int MAX_ELEMENTS = 64;
+constexpr int MAX_COORDINATE = 400;  // well off the 200x200 screen either way
+
+// Looks a name up in a list, giving its index or -1.
+template <size_t N>
+int indexOf(const char* const (&names)[N], const char* name) {
+  for (size_t i = 0; i < N; ++i) {
+    if (name != nullptr && strcmp(names[i], name) == 0) return static_cast<int>(i);
+  }
+  return -1;
+}
+
+const char* const KINDS[] = {"panel", "heading", "bins", "mascot", "status", "weather", "sky", "text", "art"};
+const char* const STATES[] = {"tonight", "today", "loud", "stale", "offline", "lowBattery", "forecast", "problem"};
+const char* const ALIGNS[] = {"left", "centre", "right"};
+const char* const FONT_SLOTS[] = {"day", "loud", "temperature", "small"};
+
+// A comma-separated list of states, such as "loud,forecast", as bits.
+bool readStates(const char* list, uint16_t& bits) {
+  bits = 0;
+  if (list == nullptr) return true;
+  std::string name;
+  for (const char* c = list;; ++c) {
+    if (*c == ',' || *c == '\0') {
+      const int state = indexOf(STATES, name.c_str());
+      if (state < 0) return false;
+      bits |= 1 << state;
+      name.clear();
+      if (*c == '\0') return true;
+    } else {
+      name += *c;
+    }
+  }
+}
+
+// The screen's parts, screen.0 to screen.<count - 1>, each checked so the
+// screen code can draw it without further checks.
+template <typename ImageFn>
+bool readScreen(const Reader& pack, std::vector<Theme::Element>& screen, const Theme& t, ImageFn& image,
+                std::string& error) {
+  using Element = Theme::Element;
+  const int count = pack.number("screen.count", 0);
+  if (count < 1 || count > MAX_ELEMENTS) return Reader::fail(error, "bad screen.count");
+  screen.assign(count, Element{});
+  bool has[9] = {};
+  for (int i = 0; i < count; ++i) {
+    Element& e = screen[i];
+    const std::string at = "screen." + std::to_string(i) + ".";
+    auto fail = [&](const char* why) { return Reader::fail(error, at + why); };
+    auto number = [&](const char* name, int fallback, int limit, int& out) {
+      out = pack.number((at + name).c_str(), fallback);
+      return out >= -limit && out <= limit;
+    };
+    const int kind = indexOf(KINDS, pack.text((at + "draw").c_str()));
+    if (kind < 0) return fail("draw: unknown part");
+    e.kind = static_cast<Element::Kind>(kind);
+    has[kind] = true;
+    int x, y, step_x, step_y, dx, dy, crowded_x, below, labels, cut_out;
+    if (!number("x", 0, MAX_COORDINATE, x) || !number("y", 0, MAX_COORDINATE, y) ||
+        !number("stepX", 0, MAX_COORDINATE, step_x) || !number("stepY", 0, MAX_COORDINATE, step_y) ||
+        !number("dx", 0, MAX_COORDINATE, dx) || !number("dy", 0, MAX_COORDINATE, dy) ||
+        !number("crowdedX", 0, MAX_COORDINATE, crowded_x) || !number("belowHeading", 0, 1, below) ||
+        !number("labels", 0, 1, labels) || !number("cutOut", 0, 1, cut_out)) {
+      return fail("a position is out of range");
+    }
+    e.x = x, e.y = y, e.stepX = step_x, e.stepY = step_y, e.dx = dx, e.dy = dy, e.crowdedX = crowded_x;
+    e.belowHeading = below, e.labels = labels, e.cutOut = cut_out;
+    if (!readStates(pack.text((at + "when").c_str()), e.when) ||
+        !readStates(pack.text((at + "unless").c_str()), e.unless)) {
+      return fail("unknown state");
+    }
+    const char* align = pack.text((at + "align").c_str());
+    const char* font = pack.text((at + "font").c_str());
+    const int a = align == nullptr ? Element::Centre : indexOf(ALIGNS, align);
+    const int f = font == nullptr ? Element::SmallFont : indexOf(FONT_SLOTS, font);
+    if (a < 0) return fail("align: unknown");
+    if (f < 0) return fail("font: unknown");
+    e.align = static_cast<Element::Align>(a);
+    e.font = static_cast<Element::FontSlot>(f);
+
+    // What each part needs from the rest of the pack.
+    if (e.kind == Element::Text) {
+      const char* phrase = pack.text((at + "text").c_str());
+      e.text = phrase == nullptr ? nullptr : pack.text((std::string("text.") + phrase).c_str());
+      if (e.text == nullptr) return fail("text: no such phrase");
+    } else if (e.kind == Element::Art) {
+      const char* name = pack.text((at + "image").c_str());
+      if (name == nullptr) return fail("image: missing");
+      e.image = image(std::string("img.art.") + name);
+      if (e.image == nullptr) return false;
+    } else if (e.kind == Element::Bins && e.labels) {
+      for (const char* label : t.binLabels) {
+        if (label == nullptr) return fail("labels: needs every bin's label (text.bins.*)");
+      }
+    } else if (e.kind == Element::Sky) {
+      for (const char* words : t.skyWords) {
+        if (words == nullptr) return fail("needs every sky's words (text.skies.*)");
+      }
+    }
+  }
+  // The charge screen reuses these parts' positions.
+  if (!has[Element::Panel] || !has[Element::Heading] || !has[Element::Mascot] || !has[Element::Weather]) {
+    return Reader::fail(error, "the screen needs a panel, heading, mascot and weather");
+  }
+  return true;
+}
+
 }  // namespace
 
 // A font's LVGL descriptors. The glyph table, bitmaps, lists and kerning
@@ -329,6 +439,8 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
     *p.field = pack.text(p.name);
     if (*p.field == nullptr) return Reader::fail(error, std::string("missing ") + p.name), nullptr;
   }
+  for (int i = 0; i < 3; ++i) t.binLabels[i] = pack.text((std::string("text.bins.") + BIN_NAMES[i]).c_str());
+  for (int i = 0; i < 8; ++i) t.skyWords[i] = pack.text((std::string("text.skies.") + SKY_NAMES[i]).c_str());
 
   // Numbers, with the defaults for anything left out
   t.dark = pack.number("dark", 0) != 0;
@@ -340,22 +452,6 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
   s.dayGap = pack.number("layout.spacing.dayGap", 0);
   s.loudTop = pack.number("layout.spacing.loudTop", 0);
   s.loudGap = pack.number("layout.spacing.loudGap", 0);
-  Theme::Layout& l = t.layout;
-  l.bubbleX = pack.number("layout.bubble.x", l.bubbleX);
-  l.bubbleY = pack.number("layout.bubble.y", l.bubbleY);
-  l.bubbleCentreX = pack.number("layout.bubble.centreX", l.bubbleCentreX);
-  l.binStep = pack.number("layout.bins.step", l.binStep);
-  l.mascotX = pack.number("layout.mascot.x", l.mascotX);
-  l.mascotY = pack.number("layout.mascot.y", l.mascotY);
-  l.weatherX = pack.number("layout.weather.x", l.weatherX);
-  l.weatherY = pack.number("layout.weather.y", l.weatherY);
-  l.statusX = pack.number("layout.status.x", l.statusX);
-  l.statusY = pack.number("layout.status.y", l.statusY);
-  l.statusStep = pack.number("layout.status.step", l.statusStep);
-  l.temperatureX = pack.number("layout.temperature.x", l.temperatureX);
-  l.temperatureCrowdedX = pack.number("layout.temperature.crowdedX", l.temperatureCrowdedX);
-  l.temperatureY = pack.number("layout.temperature.y", l.temperatureY);
-
   // Fonts. Slots can share one font, such as the day font doubling for the
   // loud words.
   struct {
@@ -392,6 +488,12 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
     }
     lv_image_dsc_t dsc;
     if (!readImage(pack, *e, dsc, error)) return nullptr;
+    // An image used twice (art placed in two parts) is read once.
+    for (const lv_image_dsc_t& existing : loaded->images_) {
+      if (existing.data == dsc.data) return &existing;
+    }
+    // Growing the vector would move images already handed out.
+    if (loaded->images_.size() == loaded->images_.capacity()) return Reader::fail(error, "too many images"), nullptr;
     loaded->images_.push_back(dsc);
     return &loaded->images_.back();
   };
@@ -443,6 +545,10 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
   t.tonightCount = loaded->tonight_.size();
   t.today = loaded->today_.data();
   t.todayCount = loaded->today_.size();
+
+  if (!readScreen(pack, loaded->screen_, t, image, error)) return nullptr;
+  t.screen = loaded->screen_.data();
+  t.screenCount = loaded->screen_.size();
   return loaded;
 }
 

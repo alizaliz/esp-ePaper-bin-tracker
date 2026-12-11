@@ -58,13 +58,22 @@ Two entries can share data, for example when the day font also does the loud wor
 | `font.day`, `font.loud`, `font.temperature`, `font.small` | Font | |
 | `text.binsOut`, `text.lastKnown`, `text.tonightWord`, `text.todayWord`, `text.inside`, `text.batteryFlat`, `text.charge`, `text.plugIn`, `text.usbC` | Text | |
 | `layout.spacing.introTop`, `.introGap`, `.dayGap`, `.loudTop`, `.loudGap`; `layout.introOnBorder` | Number | |
-| `layout.bubble.x`, `.y`, `.centreX`; `layout.bins.step`; `layout.mascot.x`, `.y`; `layout.weather.x`, `.y`; `layout.status.x`, `.y`, `.step`; `layout.temperature.x`, `.crowdedX`, `.y` | Number | Optional: missing ones use the defaults in `Theme::Layout` |
+| `text.bins.rubbish`, `.recycling`, `.food`; `text.skies.clear`, … `.thunder` | Text | Optional; needed only by a screen with bin labels or a `sky` part |
+| `text.<name>` | Text | Other phrases, for `text` parts |
+| `screen.count` | Number | How many parts the screen has, 1–64 |
+| `screen.<n>.draw` | Text | Part `n` (from 0): `panel`, `heading`, `bins`, `mascot`, `status`, `weather`, `sky`, `text` or `art` |
+| `screen.<n>.x`, `.y`, `.stepX`, `.stepY`, `.dx`, `.dy`, `.crowdedX` | Number | Optional, default 0; −400 to 400 |
+| `screen.<n>.belowHeading`, `.labels`, `.cutOut` | Number | Optional, default 0 |
+| `screen.<n>.when`, `.unless` | Text | Optional: states separated by commas |
+| `screen.<n>.align`, `.font` | Text | Optional: default `centre` and `small` |
+| `screen.<n>.text`, `.image` | Text | A `text` part's phrase name (`text.<name>`); an `art` part's image name (`img.art.<name>`) |
 | `img.bubble`, `img.bubbleLoud` | Image | |
 | `img.bin.rubbish`, `img.bin.recycling`, `img.bin.food` | Image | |
 | `img.weather.clear`, `.partly_cloudy`, `.cloudy`, `.fog`, `.drizzle`, `.rain`, `.snow`, `.thunder` | Image | |
 | `img.mascot.ordinary.0`, `.1`, … ; the same for `tonight` and `today` | Image | Numbered from 0 with no gaps, in the order they're picked; at least one each |
 | `img.mascot.worried`, `img.mascot.sleepy` | Image | |
 | `img.status.offline`, `img.status.battery`, `img.status.stale` | Image | |
+| `img.art.<name>` | Image | Other art, for `art` parts |
 
 Unknown names are ignored.
 

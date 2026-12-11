@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import build_pack  # noqa: E402
 import png  # noqa: E402
-from build_pack import BIN, BUBBLE, MASCOT, SKIES, STATUS, WEATHER  # noqa: E402
+from build_pack import SIZES, SKIES  # noqa: E402
 
 MOOD_LABELS = {"ordinary": "Mascot, ordinary days", "tonight": "Mascot, bin night", "today": "Mascot, collection day",
                "worried": "Mascot, worried", "sleepy": "Mascot, sleepy"}
@@ -49,12 +49,15 @@ def slots(key):
     spec = json.load(open(os.path.join(theme_dir(key), "theme.json")))
     art = spec["art"]
     out = []
+    sizes = dict(SIZES, **{k: tuple(v) for k, v in art.get("sizes", {}).items()})
+    BUBBLE, BIN, WEATHER, MASCOT, STATUS = (sizes[k] for k in ("bubble", "bin", "weather", "mascot", "status"))
 
     def add(ref, slot, use, size):
         how = {k: art[k] for k in ("convert", "level") if k in art}
         if isinstance(ref, dict):
             how.update(ref)
             ref = ref["file"]
+        how.pop("size", None)
         out.append((ref, slot, use, size, how))
 
     add(art["bubble"], "Speech panel", "outline", BUBBLE)
@@ -71,6 +74,8 @@ def slots(key):
         add(art["bins"][b], "Bin", what, BIN)
     for s, what in zip(("offline", "battery", "stale"), ("offline", "low battery", "out of date")):
         add(art["status"][s], "Status icon", what, STATUS)
+    for name, ref in art.get("extra", {}).items():
+        add(ref, "Other art", name.replace("_", " "), tuple(ref["size"]))
     return out, spec
 
 

@@ -1,6 +1,6 @@
 # Themes
 
-A theme is the art, lettering, wording and layout the screen is drawn with. Every theme has the same parts: a speech panel with the pickup day and bins, the mascot below it, and the weather beside the mascot. Themes are chosen on the settings page under **Look**.
+A theme is the art, lettering, wording and layout the screen is drawn with. Every theme has the same parts: a speech panel with the pickup day and bins, the mascot, the weather and status icons. The standard layout puts the panel at the top, the mascot below it and the weather beside the mascot; a theme can arrange its own (see [Screen layout](#screen-layout)). Themes are chosen on the settings page under **Look**.
 
 Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, and its art as PNGs. `tools/themes/build_pack.py` turns the folder into a **theme pack**, one file the firmware reads in place (format: [theme-packs.md](theme-packs.md)). `themes/themes.json` lists the themes. Only Doodle, the default, is built into the firmware; the board downloads any other from its release when it's chosen, and shows Doodle until then.
 
@@ -15,9 +15,9 @@ Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, 
 
 ## What every theme needs
 
-Every theme fills the same slots, defined in [`src/ui/theme.h`](../src/ui/theme.h): 32 images, 3 or 4 fonts and 9 phrases. On the device, images are 1-bit with a transparent background. Draw them black on white; dark themes are recoloured to white on black.
+Every theme fills the same slots, defined in [`src/ui/theme.h`](../src/ui/theme.h): 32 images, 3 or 4 fonts and 9 phrases. The sizes below are the standard layout's; a theme can choose its own (`art.sizes`), and add other art and words for its own layout. On the device, images are 1-bit with a transparent background. Draw them black on white; dark themes are recoloured to white on black.
 
-| Slot | Count | Size (px) | Notes |
+| Slot | Count | Standard size (px) | Notes |
 | --- | --- | --- | --- |
 | Speech panel | 2 | 184×108 | Outline, and a filled version for TONIGHT and TODAY. The tail points down-left to the mascot. |
 | Bins | 3 | 34×34 | Rubbish, recycling, food scraps |
@@ -53,7 +53,7 @@ This is everything a theme's art and lettering has to fit. It applies to new the
 ### The screen
 
 - The panel is 200×200 pixels, about 1.5 inches across. It shows only black and white: no greys and no colour.
-- Every image is shown at its exact size, in pixels, at a fixed place on the screen (see the diagram). Deliver each image at that size or a whole multiple of it (2×, 4×, 8×); larger images are averaged down to size when the pack is built. Pixel art looks crispest drawn at 1× or on a grid that divides the size exactly (Kawaii pixel uses 3×, Arcade 4×).
+- Every image is shown at its exact size, in pixels. In the standard layout each slot has a fixed size and place (see the diagram); a theme with its own layout sets both. Deliver each image at that size or a whole multiple of it (2×, 4×, 8×); larger images are averaged down to size when the pack is built. Pixel art looks crispest drawn at 1× or on a grid that divides the size exactly (Kawaii pixel uses 3×, Arcade 4×).
 - **Shading:** either draw it as dithering, dot screentone or hatching (Manga's dot screentone is a good example), or deliver greys and have the pack builder dither them (see [Converting to black and white](#converting-to-black-and-white)). Without that, greys are rounded to black or white.
 - **Lines:** make main outlines at least 2px thick; 1px lines are fine for small details. Very thin or isolated pixels can look broken on e-paper.
 - **The edges:** leave a margin so nothing touches the screen's edges; the slot positions already allow for this.
@@ -198,9 +198,9 @@ Everything about a theme except its art, with the art referred to by file name. 
 | `dark` | `true` for light ink on a black screen |
 | `fonts` | Named fonts. Each has `font` (a URL, downloaded once and cached, or a file in the theme's folder), `size` in pixels, `bpp` (1, 2 or 4 bits per pixel) and `characters`, the only characters included. |
 | `lettering` | Which named font fills each slot: `day`, `loud`, `temperature` and `small`; slots can share one. `capHeightPercent` is the capitals' height as a share of the ascent, or 0 to measure the "H". |
-| `phrases` | The 9 phrases: `binsOut`, `lastKnown`, `tonightWord`, `todayWord`, `inside`, `batteryFlat`, `charge`, `plugIn`, `usbC` |
-| `layout` | `spacing` down the speech panel (`introTop`, `introGap`, `dayGap`, `loudTop`, `loudGap`, see `src/ui/theme.h`) and `introOnBorder`. Optionally, where each part goes: `bubble`, `bins`, `mascot`, `weather`, `status` and `temperature`, with the defaults in `LAYOUT` in `tools/themes/build_pack.py`. Leave these out to use the standard layout. |
-| `art` | The PNG in `art/` for each slot: `bubble`, `bubbleLoud`, `bins`, `weather`, `mascot` (lists for `ordinary`, `tonight` and `today`, in the order they're picked, then `worried` and `sleepy`) and `status`. `convert` sets how images become black and white (below). |
+| `phrases` | The 9 phrases: `binsOut`, `lastKnown`, `tonightWord`, `todayWord`, `inside`, `batteryFlat`, `charge`, `plugIn`, `usbC`. Optionally, for a layout that shows them: `bins` (names for `rubbish`, `recycling` and `food`), `skies` (words for each weather, keyed as in `art.weather`), and other phrases of your own for `text` parts. |
+| `layout` | `spacing` down the speech panel's heading (`introTop`, `introGap`, `dayGap`, `loudTop`, `loudGap`, see `src/ui/theme.h`) and `introOnBorder`. Optionally `screen`, the theme's own layout (see [Screen layout](#screen-layout)); leave it out for the standard one. |
+| `art` | The PNG in `art/` for each slot: `bubble`, `bubbleLoud`, `bins`, `weather`, `mascot` (lists for `ordinary`, `tonight` and `today`, in the order they're picked, then `worried` and `sleepy`) and `status`. `convert` sets how images become black and white (below). Optionally `sizes`, the theme's own size for any of `bubble`, `bin`, `weather`, `mascot` and `status` as `[width, height]`, and `extra`, other art for `art` parts: `{"stars": {"file": "stars.png", "size": [40, 20]}}`. |
 | `about` | Optional notes about the theme, for people; not built into the pack |
 
 ### Converting to black and white
@@ -215,6 +215,41 @@ The panel shows only black and white, so the pack builder converts each image. S
 
 Larger images are averaged down to the slot's size first, so an artist can deliver smooth, anti-aliased art at 4× and have it converted cleanly. Check the result in the preview: fine detail below a pixel or two at the real size is lost.
 
+## Screen layout
+
+`layout.screen` lists the parts of the main screen, drawn in order, so later parts go on top of earlier ones. Without it, a theme gets the standard layout, `DEFAULT_SCREEN` in [`tools/themes/build_pack.py`](../tools/themes/build_pack.py):
+
+```json
+"screen": [
+  {"draw": "panel", "x": 8, "y": 4},
+  {"draw": "heading", "x": 100, "y": 4},
+  {"draw": "bins", "x": 100, "y": 0, "belowHeading": true, "stepX": 42},
+  {"draw": "mascot", "x": 8, "y": 112},
+  {"draw": "status", "x": 90, "y": 116, "stepY": 25},
+  {"draw": "weather", "x": 112, "y": 116, "dx": -8, "dy": 46, "crowdedX": 3}
+]
+```
+
+Positions are pixels from the screen's top left; it's 200×200.
+
+| Part | Draws | Takes |
+| --- | --- | --- |
+| `panel` | The speech panel, the filled one on bin night and collection day | `x`, `y`: its top left |
+| `heading` | The intro and the day ("bins out!", "THU 8"), or the loud word, spaced by `layout.spacing` | `x`: the centre; `y`: what the spacing counts from, usually the panel's top |
+| `bins` | The bins going out, centred | `x`: the centre; `y`: the icons' top, or with `belowHeading` the gap below the heading; `stepX`, `stepY`: between icons; `labels`: name each bin below it, `dy` below the icon, in `font` |
+| `mascot` | The day's face | `x`, `y` |
+| `status` | The status icons that apply (offline, low battery, out of date) | `x`, `y`: the first icon; `stepX`, `stepY`: to the next |
+| `weather` | The forecast icon with the temperature over it; without a forecast, the indoor temperature, large | `x`, `y`: the icon; `dx`, `dy`: the temperature from the icon; `crowdedX` instead of `dx` when three status icons show |
+| `sky` | The forecast in words (`phrases.skies`), if there's a forecast | `x`, `y`, `align`, `font` |
+| `text` | One of the theme's phrases | `text`: the phrase's name; `x`, `y`, `align`, `font` |
+| `art` | An image from `art.extra` | `image`: its name; `x`, `y` |
+
+- **Text:** for `sky`, `text` and bin labels, `y` is the top of the capitals and `align` (`left`, `centre` or `right`, default centre) says whether `x` is the left edge, the middle or the right edge. `font` is a lettering slot: `day`, `loud`, `temperature` or `small` (the default).
+- **On the loud panel:** the heading and the bins are drawn in the background colour on bin night and collection day, cut out of the filled panel. Give a part `"cutOut": false` to keep it in ink.
+- **States:** any part can have `when`, states that must all hold for it to be drawn, and `unless`, states that must not: for example `"when": "loud"`, or `"unless": ["stale", "offline"]`. The states are `tonight`, `today`, `loud` (either of them), `stale` (the schedule may be out of date), `offline`, `lowBattery`, `forecast` (there's a forecast) and `problem` (any status icon is showing).
+- **Required:** a `panel`, `heading`, `mascot` and `weather`. The charge screen uses their positions.
+- **Checks:** the pack builder refuses art placed off the screen, and anything a part needs that the theme doesn't have. Text widths depend on the lettering, so the previews check those: `tools/preview/run.sh` warns about anything off the screen, and CI fails on it. Nothing checks that parts don't overlap, since some overlaps are on purpose (the temperature over the weather icon); look at the previews.
+
 ## Building packs
 
 ```sh
@@ -227,16 +262,16 @@ It writes `components/theme_packs/pack_<key>.c` for every theme, and the catalog
 
 ## Flash budget
 
-Only built-in themes take space in the firmware; the others are downloaded into a separate flash partition. The XIAO's app slot is the tight one (1.875MB): with only Doodle built in, the app is 1,656,956 bytes, leaving about 300KB. With all six built in, it was 1,829,412 bytes.
+Only built-in themes take space in the firmware; the others are downloaded into a separate flash partition. The XIAO's app slot is the tight one (1.875MB): with only Doodle built in, the app is 1,661,402 bytes, leaving about 300KB. With all six built in, it was 1,829,412 bytes.
 
 | Theme | Pack size |
 | --- | --- |
-| Doodle | 52,364 bytes (4-bit fonts) |
-| Cyber | 37,924 bytes |
-| Formal | 28,340 bytes (one seal per mood instead of 16 faces) |
-| Kawaii pixel | 37,224 bytes |
-| Manga | 39,712 bytes |
-| Arcade | 33,788 bytes |
+| Doodle | 52,744 bytes (4-bit fonts) |
+| Cyber | 38,304 bytes |
+| Formal | 28,724 bytes (one seal per mood instead of 16 faces) |
+| Kawaii pixel | 37,604 bytes |
+| Manga | 40,092 bytes |
+| Arcade | 34,168 bytes |
 
 To keep themes small:
 
@@ -252,5 +287,5 @@ To keep themes small:
 1. Make a folder `themes/<key>/` with a `theme.json` (copy another theme's) and an `art/` folder.
 2. Draw its images: with an artist (see [Workflow](#workflow)), or in a script like `tools/themes/make_cyber.py` (SVG line art) or `make_arcade.py` (pixel art), which write PNGs into `themes/<key>/art/`.
 3. Add its key to the end of `themes` in `themes/themes.json`, then run `python3 tools/themes/build_pack.py <key>`. Boards download it from the next release; add it to `builtIn` only if it must work without a download.
-4. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then tune `layout.spacing` and check the size of the XIAO build.
+4. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then tune `layout.spacing` (and `layout.screen`, for a layout of its own) and check the size of the XIAO build.
 5. Make its sheet with `tools/themes/art_pack.py sheet`, and add it to [Theme sheets](#theme-sheets).

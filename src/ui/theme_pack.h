@@ -44,6 +44,7 @@ class Loaded {
   Theme theme_ = {};
   std::vector<lv_image_dsc_t> images_;
   std::vector<const lv_image_dsc_t*> ordinary_, tonight_, today_;
+  std::vector<Theme::Element> screen_;
   std::vector<std::unique_ptr<Font>> fonts_;
 };
 

@@ -46,12 +46,10 @@ I1 = 0x07  # LV_COLOR_FORMAT_I1
 
 KEY_MAX = 15  # the board saves the key in a 16-byte field
 
-# Image slots and their sizes in pixels. The layout puts them on the screen.
-BUBBLE = (184, 108)
-BIN = (34, 34)
-WEATHER = (84, 70)
-MASCOT = (84, 84)
-STATUS = (22, 22)
+# Image slots and their default sizes in pixels; a theme can set its own in
+# art.sizes. Every image in a slot shares its size.
+SIZES = {"bubble": (184, 108), "bin": (34, 34), "weather": (84, 70), "mascot": (84, 84), "status": (22, 22)}
+BUBBLE, BIN, WEATHER, MASCOT, STATUS = (SIZES[k] for k in ("bubble", "bin", "weather", "mascot", "status"))
 BINS = ["rubbish", "recycling", "food"]
 SKIES = ["clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"]
 STATUSES = ["offline", "battery", "stale"]
@@ -59,18 +57,43 @@ MOODS = ["ordinary", "tonight", "today"]
 PHRASES = ["binsOut", "lastKnown", "tonightWord", "todayWord", "inside", "batteryFlat", "charge", "plugIn", "usbC"]
 LETTERING = ["day", "loud", "temperature", "small"]
 SPACING = ["introTop", "introGap", "dayGap", "loudTop", "loudGap"]
+SCREEN_SIZE = 200
 
-# Where things go on the 200x200 screen. A theme can move them in its
-# "layout"; anything it leaves out stays here. The firmware has the same
-# defaults (src/ui/theme.h).
-LAYOUT = {
-    "bubble": {"x": 8, "y": 4, "centreX": 92},  # centreX: middle of the bubble's body, from its left edge
-    "bins": {"step": 42},  # between the bin icons' centres
-    "mascot": {"x": 8, "y": 112},
-    "weather": {"x": 112, "y": 116},
-    "status": {"x": 90, "y": 116, "step": 25},
-    "temperature": {"x": -8, "crowdedX": 3, "y": 46},  # from the weather icon's top left
+# The main screen: parts drawn in order, later ones on top. A theme can give
+# its own list in layout.screen; this is the one every theme used before
+# that. The firmware draws them in src/ui/bin_screen.cpp.
+DEFAULT_SCREEN = [
+    {"draw": "panel", "x": 8, "y": 4},
+    {"draw": "heading", "x": 100, "y": 4},  # centred on the bubble's body
+    {"draw": "bins", "x": 100, "y": 0, "belowHeading": True, "stepX": 42},
+    {"draw": "mascot", "x": 8, "y": 112},
+    {"draw": "status", "x": 90, "y": 116, "stepY": 25},
+    # The temperature sits left of the icon so most of it shows, unless a
+    # third status icon is there.
+    {"draw": "weather", "x": 112, "y": 116, "dx": -8, "dy": 46, "crowdedX": 3},
+]
+
+# What each part takes, besides "draw", "when" and "unless". Numbers default
+# to 0 and flags to false, except as listed in PART_DEFAULTS.
+PARTS = {
+    "panel": {"x", "y"},
+    "heading": {"x", "y", "cutOut"},
+    "bins": {"x", "y", "stepX", "stepY", "belowHeading", "labels", "dy", "font", "cutOut"},
+    "mascot": {"x", "y"},
+    "status": {"x", "y", "stepX", "stepY"},
+    "weather": {"x", "y", "dx", "dy", "crowdedX"},
+    "sky": {"x", "y", "align", "font"},
+    "text": {"x", "y", "align", "font", "text"},
+    "art": {"x", "y", "image"},
 }
+PART_DEFAULTS = {"heading": {"cutOut": True}, "bins": {"cutOut": True}}
+NUMBERS = {"x", "y", "stepX", "stepY", "dx", "dy", "crowdedX"}
+FLAGS = {"belowHeading", "labels", "cutOut"}
+STATES = ["tonight", "today", "loud", "stale", "offline", "lowBattery", "forecast", "problem"]
+ALIGNS = ["left", "centre", "right"]
+FONT_SLOTS = LETTERING
+MAX_PARTS = 64
+MAX_COORDINATE = 400
 
 
 class BuildError(Exception):
@@ -343,22 +366,32 @@ def build(key):
         pack.add(f"font.{slot}", FONT, lambda base, f=parsed: font_blob(f, base), share=f"font:{ref}")
     pack.number("capHeightPercent", lettering.get("capHeightPercent", 0))
 
+    phrases = spec["phrases"]
     for phrase in PHRASES:
-        pack.text(f"text.{phrase}", spec["phrases"][phrase])
+        pack.text(f"text.{phrase}", phrases[phrase])
+    # Optional words, for screens that show them: the bins' names, the
+    # forecast, and any other phrase a "text" part names.
+    for group, names in (("bins", BINS), ("skies", SKIES)):
+        words = phrases.get(group)
+        if words is not None:
+            missing = [n for n in names if n not in words]
+            if missing:
+                raise BuildError(f"{key}: phrases.{group} is missing {', '.join(missing)}")
+            for n in names:
+                pack.text(f"text.{group}.{n}", words[n])
+    for phrase, value in phrases.items():
+        if phrase not in PHRASES and phrase not in ("bins", "skies"):
+            if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_]+", phrase):
+                raise BuildError(f"{key}: phrases.{phrase} must be text, named with letters, digits and _")
+            pack.text(f"text.{phrase}", value)
 
     layout = spec.get("layout", {})
+    for group in layout:
+        if group not in ("spacing", "introOnBorder", "screen"):
+            raise BuildError(f"{key}: unknown layout value {group!r}")
     for name in SPACING:
         pack.number(f"layout.spacing.{name}", layout["spacing"][name])
     pack.number("layout.introOnBorder", layout.get("introOnBorder", False))
-    for group, values in layout.items():
-        if group not in LAYOUT and group not in ("spacing", "introOnBorder"):
-            raise BuildError(f"{key}: unknown layout group {group!r}")
-        for name in values if group in LAYOUT else []:
-            if name not in LAYOUT[group]:
-                raise BuildError(f"{key}: unknown layout value {group}.{name}")
-    for group, values in LAYOUT.items():
-        for name, default in values.items():
-            pack.number(f"layout.{group}.{name}", layout.get(group, {}).get(name, default))
 
     art = spec["art"]
     defaults = {k: art[k] for k in ("convert", "level") if k in art}
@@ -374,26 +407,127 @@ def build(key):
             notes.append(f"{ref}: {note}")
         pack.add(f"img.{name}", IMAGE, image_blob(rows))
 
-    image("bubble", art["bubble"], BUBBLE)
-    image("bubbleLoud", art["bubbleLoud"], BUBBLE)
+    sizes = dict(SIZES)
+    for slot, size in art.get("sizes", {}).items():
+        if slot not in SIZES or len(size) != 2 or not all(isinstance(v, int) and 1 <= v <= SCREEN_SIZE for v in size):
+            raise BuildError(f"{key}: art.sizes.{slot} must be one of {', '.join(SIZES)} with a [width, height] "
+                             f"of 1-{SCREEN_SIZE}")
+        sizes[slot] = tuple(size)
+
+    image("bubble", art["bubble"], sizes["bubble"])
+    image("bubbleLoud", art["bubbleLoud"], sizes["bubble"])
     for b in BINS:
-        image(f"bin.{b}", art["bins"][b], BIN)
+        image(f"bin.{b}", art["bins"][b], sizes["bin"])
     for sky in SKIES:
-        image(f"weather.{sky}", art["weather"][sky], WEATHER)
+        image(f"weather.{sky}", art["weather"][sky], sizes["weather"])
     mascot = art["mascot"]
     for mood in MOODS:
         if not mascot[mood]:
             raise BuildError(f"{key}: art.mascot.{mood} needs at least one image")
         for n, ref in enumerate(mascot[mood]):
-            image(f"mascot.{mood}.{n}", ref, MASCOT)
-    image("mascot.worried", mascot["worried"], MASCOT)
-    image("mascot.sleepy", mascot["sleepy"], MASCOT)
+            image(f"mascot.{mood}.{n}", ref, sizes["mascot"])
+    image("mascot.worried", mascot["worried"], sizes["mascot"])
+    image("mascot.sleepy", mascot["sleepy"], sizes["mascot"])
     for s in STATUSES:
-        image(f"status.{s}", art["status"][s], STATUS)
+        image(f"status.{s}", art["status"][s], sizes["status"])
+    # Other art, placed by "art" parts. Each gives its file and size.
+    extras = {}
+    for name, ref in art.get("extra", {}).items():
+        if not re.fullmatch(r"[A-Za-z0-9_]+", name) or not isinstance(ref, dict) or "size" not in ref:
+            raise BuildError(f"{key}: art.extra.{name} needs a name of letters, digits and _, and a "
+                             "{\"file\": ..., \"size\": [width, height]}")
+        extras[name] = tuple(ref["size"])
+        image(f"art.{name}", {k: v for k, v in ref.items() if k != "size"}, extras[name])
+
+    screen = layout.get("screen", DEFAULT_SCREEN)
+    write_screen(pack, key, screen, sizes, extras, phrases)
 
     for note in notes:
         print(f"  note: {note}")
     return pack.bytes()
+
+
+def write_screen(pack, key, screen, sizes, extras, phrases):
+    """The screen's parts, as screen.<n>.<field> entries, after checking
+    each one and that the art it places stays on the screen."""
+    if not isinstance(screen, list) or not 1 <= len(screen) <= MAX_PARTS:
+        raise BuildError(f"{key}: layout.screen must list 1-{MAX_PARTS} parts")
+    pack.number("screen.count", len(screen))
+    seen = set()
+    for n, part in enumerate(screen):
+        where = f"{key}: layout.screen[{n}]"
+        kind = part.get("draw")
+        if kind not in PARTS:
+            raise BuildError(f"{where}: draw must be one of {', '.join(PARTS)}")
+        unknown = set(part) - PARTS[kind] - {"draw", "when", "unless"}
+        if unknown:
+            raise BuildError(f"{where}: a {kind} doesn't take {', '.join(sorted(unknown))}")
+        values = dict(PART_DEFAULTS.get(kind, {}), **part)
+        if kind == "bins" and values.get("belowHeading") and "heading" not in seen:
+            raise BuildError(f"{where}: belowHeading needs a heading earlier in the list")
+        if kind == "bins" and values.get("labels") and "bins" not in phrases:
+            raise BuildError(f"{where}: labels needs phrases.bins")
+        if kind == "sky" and "skies" not in phrases:
+            raise BuildError(f"{where}: a sky part needs phrases.skies")
+        if kind == "text" and (values.get("text") in ("bins", "skies") or values.get("text") not in phrases):
+            raise BuildError(f"{where}: text must name a phrase")
+        if kind == "art" and values.get("image") not in extras:
+            raise BuildError(f"{where}: image must name one of art.extra")
+        seen.add(kind)
+        at = f"screen.{n}."
+        pack.text(at + "draw", kind)
+        for field, value in values.items():
+            if field in NUMBERS:
+                if not isinstance(value, int) or not -MAX_COORDINATE <= value <= MAX_COORDINATE:
+                    raise BuildError(f"{where}: {field} must be a whole number of pixels")
+                pack.number(at + field, value)
+            elif field in FLAGS:
+                pack.number(at + field, bool(value))
+            elif field in ("when", "unless"):
+                states = value if isinstance(value, list) else [value]
+                bad = [v for v in states if v not in STATES]
+                if bad:
+                    raise BuildError(f"{where}: {field} has unknown states {bad}; use {', '.join(STATES)}")
+                pack.text(at + field, ",".join(states))
+            elif field == "align":
+                if value not in ALIGNS:
+                    raise BuildError(f"{where}: align must be one of {', '.join(ALIGNS)}")
+                pack.text(at + field, value)
+            elif field == "font":
+                if value not in FONT_SLOTS:
+                    raise BuildError(f"{where}: font must be one of {', '.join(FONT_SLOTS)}")
+                pack.text(at + field, value)
+            elif field in ("text", "image"):
+                pack.text(at + field, value)
+        check_fits(where, kind, values, sizes, extras)
+    missing = {"panel", "heading", "mascot", "weather"} - seen
+    if missing:
+        raise BuildError(f"{key}: layout.screen needs a {', '.join(sorted(missing))} (the charge screen uses them)")
+
+
+def check_fits(where, kind, part, sizes, extras):
+    """Art placed at a fixed spot must stay on the screen. Text and bins
+    below the heading depend on the lettering, so the previews check those
+    (tools/preview warns about anything off screen)."""
+    x, y = part.get("x", 0), part.get("y", 0)
+    boxes = []
+    if kind == "panel":
+        boxes.append((x, y) + sizes["bubble"])
+    elif kind in ("mascot", "weather"):
+        boxes.append((x, y) + sizes[kind])
+    elif kind == "art":
+        boxes.append((x, y) + extras[part["image"]])
+    elif kind == "status":  # all three icons
+        w, h = sizes["status"]
+        boxes += [(x + i * part.get("stepX", 0), y + i * part.get("stepY", 0), w, h) for i in range(3)]
+    elif kind == "bins" and not part.get("belowHeading"):  # all three bins
+        w, h = sizes["bin"]
+        boxes += [(x + i * part.get("stepX", 0) // 2 - w // 2, y + i * part.get("stepY", 0) // 2, w, h)
+                  for i in (-2, 0, 2)]
+    for bx, by, w, h in boxes:
+        if bx < 0 or by < 0 or bx + w > SCREEN_SIZE or by + h > SCREEN_SIZE:
+            raise BuildError(f"{where}: a {kind} at ({bx}, {by}) sized {w}x{h} runs off the {SCREEN_SIZE}x"
+                             f"{SCREEN_SIZE} screen")
 
 
 def _fail(message):
