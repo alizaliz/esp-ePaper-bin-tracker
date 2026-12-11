@@ -1,0 +1,100 @@
+# Theme pack format
+
+A theme pack is one file holding everything a theme draws with: its art, fonts, wording and layout. `tools/themes/build_pack.py` builds it from a theme's folder in `themes/` (see [themes.md](themes.md)), and `src/ui/theme_pack.cpp` reads it.
+
+The firmware uses a pack **in place**. Images and font tables are read straight from the pack, wherever it is (compiled into the firmware now, or a flash partition mapped into memory later), and only about 2KB of LVGL descriptors per theme go in RAM. The format is designed so the same loader can read packs that weren't built with the firmware:
+
+- Everything is found by name, so new entries can be added without breaking older firmware, and older packs still load where newer firmware has defaults.
+- A checksum covers the whole pack, and every offset, length and table is checked before use. A damaged or hostile pack is refused, never read outside its bounds. `tests/theme_pack_test.cpp` checks this with thousands of damaged packs under AddressSanitizer.
+- The format number changes only for changes older firmware can't read.
+
+All numbers are little-endian. Offsets are from the start of the pack.
+
+## Header (16 bytes)
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | 4 bytes | Magic: `BTHM` |
+| 4 | u16 | Format: 1 |
+| 6 | u16 | Number of entries |
+| 8 | u32 | Total size of the pack in bytes |
+| 12 | u32 | CRC-32 (as zlib's) of bytes 16 to the end |
+
+The pack must start on a 4-byte boundary. It can sit in a larger buffer, such as a flash partition; the total size says where it ends.
+
+## Entries (16 bytes each, straight after the header)
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | u32 | Offset of the entry's name: UTF-8, ending in a zero byte |
+| 4 | u8 | Type: 1 text, 2 number, 3 image, 4 font |
+| 5 | 3 bytes | Zero |
+| 8 | u32 | Offset of the entry's data (4-byte aligned, except text) |
+| 12 | u32 | Length of the data |
+
+Two entries can share data, for example when the day font also does the loud words.
+
+- **Text:** UTF-8 ending in a zero byte, which is counted in the length.
+- **Number:** an i32. Booleans are 0 or 1.
+
+## Entry names
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `key`, `name` | Text | The key is saved in the board's settings: up to 15 of `a–z 0–9 - _` |
+| `dark`, `capHeightPercent` | Number | |
+| `font.day`, `font.loud`, `font.temperature`, `font.small` | Font | |
+| `text.binsOut`, `text.lastKnown`, `text.tonightWord`, `text.todayWord`, `text.inside`, `text.batteryFlat`, `text.charge`, `text.plugIn`, `text.usbC` | Text | |
+| `layout.spacing.introTop`, `.introGap`, `.dayGap`, `.loudTop`, `.loudGap`; `layout.introOnBorder` | Number | |
+| `layout.bubble.x`, `.y`, `.centreX`; `layout.bins.step`; `layout.mascot.x`, `.y`; `layout.weather.x`, `.y`; `layout.status.x`, `.y`, `.step`; `layout.temperature.x`, `.crowdedX`, `.y` | Number | Optional: missing ones use the defaults in `Theme::Layout` |
+| `img.bubble`, `img.bubbleLoud` | Image | |
+| `img.bin.rubbish`, `img.bin.recycling`, `img.bin.food` | Image | |
+| `img.weather.clear`, `.partly_cloudy`, `.cloudy`, `.fog`, `.drizzle`, `.rain`, `.snow`, `.thunder` | Image | |
+| `img.mascot.ordinary.0`, `.1`, … ; the same for `tonight` and `today` | Image | Numbered from 0 with no gaps, in the order they're picked; at least one each |
+| `img.mascot.worried`, `img.mascot.sleepy` | Image | |
+| `img.status.offline`, `img.status.battery`, `img.status.stale` | Image | |
+
+Unknown names are ignored.
+
+## Image
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | u16 | Width |
+| 2 | u16 | Height |
+| 4 | u8 | LVGL colour format: 7 (`I1`) is the only one so far |
+| 5 | u8 | Zero |
+| 6 | u16 | Bytes per row |
+| 8 | | LVGL `I1` data: an 8-byte palette (transparent, then ink), then the rows, 1 bit per pixel, most significant bit first |
+
+## Font
+
+LVGL's own font tables (`lv_font_fmt_txt`), as `lv_font_conv` makes them, so LVGL can use them in place.
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | i16 | Line height |
+| 2 | i16 | Baseline, from the bottom of the line |
+| 4 | i8 | Underline position |
+| 5 | u8 | Underline thickness |
+| 6 | u8 | Bits per pixel: 1, 2, 4 or 8 |
+| 7 | u8 | Bitmap format: 0 (plain) |
+| 8 | u16 | Kerning scale |
+| 10 | u16 | Number of character maps |
+| 12 | u16 | Number of glyphs |
+| 14 | u8 | Kerning: 0 none, 1 pairs, 2 classes |
+| 15 | u8 | Zero |
+| 16 | u32 | Glyph table: 8 bytes a glyph, 4-byte aligned. A u32 of the bitmap index (low 20 bits) and advance width (high 12), then box width, box height, x offset and y offset (u8, u8, i8, i8). This is `lv_font_fmt_txt_glyph_dsc_t` with `LV_FONT_FMT_TXT_LARGE` off. |
+| 20 | u32 | Glyph bitmaps |
+| 24 | u32 | Length of the bitmaps |
+| 28 | u32 | Character maps, 20 bytes each (below) |
+| 32 | u32 | Kerning table, or 0 |
+| 36 | 4 bytes | Zero |
+
+Each **character map**: u32 first character, u16 range length, u16 first glyph, u16 list length, u8 type (LVGL's `lv_font_fmt_txt_cmap_type_t`), u8 zero, u32 offset of the character list (u16s) or 0, u32 offset of the glyph offsets (u8s for type 0, u16s for type 1) or 0.
+
+**Kerning pairs** (16 bytes): u32 pair count, u8 glyph id size (0: u8, 1: u16), 3 zero bytes, u32 offset of the glyph id pairs, u32 offset of the values (i8).
+
+**Kerning classes** (16 bytes): u8 left class count, u8 right class count, u16 zero, u32 offset of the values (i8, left × right), u32 offset of the left class of each glyph (u8), u32 offset of the right class of each glyph (u8).
+
+All of a font's tables lie inside its entry.

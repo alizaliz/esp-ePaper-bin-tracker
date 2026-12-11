@@ -379,11 +379,12 @@ Releases include `-xiao` files, and a XIAO only installs those.
 | `src/ui/`, `src/display_manager.*`, `src/epd_ssd1681.*` | Screen layout (plain LVGL) and themes, black and white conversion, and the e-paper driver |
 | `src/shtc3.*`, `src/battery.*` | Onboard sensor and battery reading |
 | `src/board_pins.h`, `src/board_power.*`, `src/Kconfig.projbuild` | Each board's pins and power control; the board is a Kconfig choice |
-| `components/` | Generated fonts and drawings: Doodle's in `fonts/` and `doodles/`, other themes' in `theme_<key>/` |
+| `themes/` | Each theme's source: a `theme.json` (fonts, wording, layout, which image fills each slot) and its art as PNGs |
+| `components/theme_packs/` | The themes built into the firmware, as packs generated from `themes/` |
 | `docs/config/` | The settings page (Web Serial), on GitHub Pages |
 | `docs/images/`, `docs/data/` | README images and the battery log |
-| `tests/` | Council parser tests and the live page check |
-| `tools/` | Font, drawing, preview and README image generators |
+| `tests/` | Council parser and theme pack tests, and the live page check |
+| `tools/` | Theme pack builder, drawing, preview and README image generators |
 | `sdkconfig*.defaults`, `partitions*.csv` | ESP-IDF settings and flash layouts for each board |
 
 </details>
@@ -391,7 +392,7 @@ Releases include `-xiao` files, and a XIAO only installs those.
 <details>
 <summary><b>Tests, CI and releases</b></summary>
 
-- `tests/run.sh` runs the Council parser tests against a saved page.
+- `tests/run.sh` runs the Council parser tests against a saved page, and checks the theme pack loader with every built-in pack and thousands of damaged ones.
 - `tests/check_live.sh <assessment number>` checks the live page still parses. Run it from home: the Council refuses VPNs and data centres (HTTP 406), so it can't run in CI.
 - **CI** builds both boards without `src/config.h`, runs the parser tests and renders the screen previews, failing if anything is off screen.
 - **Releases:** `git tag vX.Y.Z && git push origin vX.Y.Z` builds both boards, checks the version matches the tag, and attaches app images (for updates), full images (for flashing) and checksums.
@@ -416,11 +417,10 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 <details>
 <summary><b>Fonts and drawings</b></summary>
 
-- **Fonts:** every theme's fonts are compiled to bitmaps with only the characters used. Edit and run `tools/fonts/generate.sh` (needs Node.js).
-- **Doodle drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as 1-bit LVGL images.
-- **Other themes:** `tools/themes/make_<key>.py`, sharing `tools/themes/art.py`. See [docs/themes.md](docs/themes.md) for what a theme needs.
-- **Art from an artist:** `tools/themes/art_pack.py` exports a theme's images as PNGs, imports redrawn ones, and draws the theme sheets.
-- The drawing scripts need macOS. Run them after editing.
+- **Themes:** each theme is a folder in `themes/`. `python3 tools/themes/build_pack.py` turns them into the packs built into the firmware, converting the fonts (only the characters used) and the PNGs. The first run needs Node.js for the fonts. See [docs/themes.md](docs/themes.md).
+- **Doodle drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as PNGs in `themes/doodle/art/`.
+- **Other themes' drawings:** `tools/themes/make_<key>.py`, sharing `tools/themes/art.py`. The drawing scripts need macOS. Rebuild the packs after running one.
+- **Art from an artist:** `tools/themes/art_pack.py` exports a theme's images, imports redrawn ones, and draws the theme sheets.
 
 </details>
 

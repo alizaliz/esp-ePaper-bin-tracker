@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "key": "formal",
+  "name": "Formal",
+  "about": "Formal: a ruled panel, serif lettering, solid pictograms, and a seal with a symbol for the day instead of a face.",
+  "dark": false,
+  "fonts": {
+    "formal32": {
+      "font": "https://github.com/IBM/plex/raw/master/packages/plex-serif/fonts/complete/ttf/IBMPlexSerif-Bold.ttf",
+      "size": 32,
+      "bpp": 2,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°"
+    },
+    "formal22": {
+      "font": "https://github.com/IBM/plex/raw/master/packages/plex-serif/fonts/complete/ttf/IBMPlexSerif-Bold.ttf",
+      "size": 22,
+      "bpp": 2,
+      "characters": "0123456789-°"
+    },
+    "formal14": {
+      "font": "https://github.com/IBM/plex/raw/master/packages/plex-sans/fonts/complete/ttf/IBMPlexSans-SemiBold.ttf",
+      "size": 14,
+      "bpp": 2,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/"
+    }
+  },
+  "lettering": {
+    "day": "formal32",
+    "loud": "formal32",
+    "temperature": "formal22",
+    "small": "formal14",
+    "capHeightPercent": 0
+  },
+  "phrases": {
+    "binsOut": "NEXT COLLECTION",
+    "lastKnown": "LAST KNOWN",
+    "tonightWord": "TONIGHT",
+    "todayWord": "TODAY",
+    "inside": "Indoors",
+    "batteryFlat": "BATTERY FLAT",
+    "charge": "CHARGE",
+    "plugIn": "Connect",
+    "usbC": "USB-C"
+  },
+  "layout": {
+    "spacing": {
+      "introTop": 2,
+      "introGap": 9,
+      "dayGap": 7,
+      "loudTop": 20,
+      "loudGap": 9
+    },
+    "introOnBorder": true
+  },
+  "art": {
+    "convert": "threshold",
+    "bubble": "panel.png",
+    "bubbleLoud": "panel_loud.png",
+    "bins": {
+      "rubbish": "bin_rubbish.png",
+      "recycling": "bin_recycling.png",
+      "food": "bin_food.png"
+    },
+    "weather": {
+      "clear": "weather_clear.png",
+      "partly_cloudy": "weather_partly_cloudy.png",
+      "cloudy": "weather_cloudy.png",
+      "fog": "weather_fog.png",
+      "drizzle": "weather_drizzle.png",
+      "rain": "weather_rain.png",
+      "snow": "weather_snow.png",
+      "thunder": "weather_thunder.png"
+    },
+    "mascot": {
+      "ordinary": ["seal_calendar.png"],
+      "tonight": ["seal_bell.png"],
+      "today": ["seal_tick.png"],
+      "worried": "seal_warning.png",
+      "sleepy": "seal_battery.png"
+    },
+    "status": {
+      "offline": "status_offline.png",
+      "battery": "status_battery.png",
+      "stale": "status_stale.png"
+    }
+  }
+}

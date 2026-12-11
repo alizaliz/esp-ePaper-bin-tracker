@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "key": "arcade",
+  "name": "Arcade",
+  "about": "Arcade: an original 80s arcade look, light on a black screen. A cabinet frame, a sprite hero with power-ups, and 8-bit weather.",
+  "dark": true,
+  "fonts": {
+    "arcade24": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pressstart2p/PressStart2P-Regular.ttf",
+      "size": 24,
+      "bpp": 1,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!"
+    },
+    "arcade16": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pressstart2p/PressStart2P-Regular.ttf",
+      "size": 16,
+      "bpp": 1,
+      "characters": "0123456789-°"
+    },
+    "arcade8": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pressstart2p/PressStart2P-Regular.ttf",
+      "size": 8,
+      "bpp": 1,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/?"
+    }
+  },
+  "lettering": {
+    "day": "arcade24",
+    "loud": "arcade24",
+    "temperature": "arcade16",
+    "small": "arcade8",
+    "capHeightPercent": 0
+  },
+  "phrases": {
+    "binsOut": "NEXT STAGE",
+    "lastKnown": "CONTINUE?",
+    "tonightWord": "TONIGHT",
+    "todayWord": "TODAY",
+    "inside": "INSIDE",
+    "batteryFlat": "GAME OVER",
+    "charge": "CHARGE",
+    "plugIn": "INSERT",
+    "usbC": "USB-C"
+  },
+  "layout": {
+    "spacing": {
+      "introTop": 1,
+      "introGap": 7,
+      "dayGap": 5,
+      "loudTop": 16,
+      "loudGap": 9
+    },
+    "introOnBorder": true
+  },
+  "art": {
+    "convert": "threshold",
+    "bubble": "frame.png",
+    "bubbleLoud": "frame_loud.png",
+    "bins": {
+      "rubbish": "bin_rubbish.png",
+      "recycling": "bin_recycling.png",
+      "food": "bin_food.png"
+    },
+    "weather": {
+      "clear": "weather_clear.png",
+      "partly_cloudy": "weather_partly_cloudy.png",
+      "cloudy": "weather_cloudy.png",
+      "fog": "weather_fog.png",
+      "drizzle": "weather_drizzle.png",
+      "rain": "weather_rain.png",
+      "snow": "weather_snow.png",
+      "thunder": "weather_thunder.png"
+    },
+    "mascot": {
+      "ordinary": ["face_smile.png", "face_happy.png", "face_wink.png", "face_grin.png", "face_cool.png", "face_coin.png", "face_whistle.png", "face_power.png"],
+      "tonight": ["face_alert.png", "face_level_up.png", "face_lives.png"],
+      "today": ["face_trophy.png", "face_crown.png", "face_sparkle.png"],
+      "worried": "face_worried.png",
+      "sleepy": "face_sleepy.png"
+    },
+    "status": {
+      "offline": "status_offline.png",
+      "battery": "status_battery.png",
+      "stale": "status_stale.png"
+    }
+  }
+}

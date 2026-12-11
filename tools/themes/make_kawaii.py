@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Kawaii pixel theme's images in components/theme_kawaii/.
+"""Generates the Kawaii pixel theme's images in themes/kawaii/art/.
 
 Cute pixel art drawn straight onto a coarse grid and scaled up: a stepped
 speech bubble with stitching and a heart, a little bin creature with blushing
@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from art import Grid, box, disc, write_images  # noqa: E402
 
-OUT = "components/theme_kawaii"
+OUT = "themes/kawaii/art"
 
 HEART = """
 .#.#.
@@ -363,7 +363,7 @@ def main():
         grid, scale, w, h = piece
         return w, h, grid.bits(scale, w, h)
 
-    write_images(os.path.join(OUT, "kawaii.c"), "tools/themes/make_kawaii.py", "theme_kawaii.h", "kawaii", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

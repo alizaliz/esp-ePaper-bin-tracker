@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "key": "kawaii",
+  "name": "Kawaii pixel",
+  "about": "Kawaii pixel: chunky pixel art, a little bin creature with blushing cheeks, and weather with tiny faces.",
+  "dark": false,
+  "fonts": {
+    "kawaii32": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf",
+      "size": 32,
+      "bpp": 1,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!"
+    },
+    "kawaii24": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf",
+      "size": 24,
+      "bpp": 1,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°!"
+    },
+    "kawaii16": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf",
+      "size": 16,
+      "bpp": 1,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/~"
+    }
+  },
+  "lettering": {
+    "day": "kawaii32",
+    "loud": "kawaii24",
+    "temperature": "kawaii24",
+    "small": "kawaii16",
+    "capHeightPercent": 0
+  },
+  "phrases": {
+    "binsOut": "bins out!",
+    "lastKnown": "last known...",
+    "tonightWord": "TONIGHT!",
+    "todayWord": "TODAY!",
+    "inside": "inside",
+    "batteryFlat": "battery flat...",
+    "charge": "CHARGE",
+    "plugIn": "plug me in",
+    "usbC": "USB-C"
+  },
+  "layout": {
+    "spacing": {
+      "introTop": -2,
+      "introGap": 10,
+      "dayGap": 9,
+      "loudTop": 18,
+      "loudGap": 11
+    },
+    "introOnBorder": true
+  },
+  "art": {
+    "convert": "threshold",
+    "bubble": "bubble.png",
+    "bubbleLoud": "bubble_loud.png",
+    "bins": {
+      "rubbish": "bin_rubbish.png",
+      "recycling": "bin_recycling.png",
+      "food": "bin_food.png"
+    },
+    "weather": {
+      "clear": "weather_clear.png",
+      "partly_cloudy": "weather_partly_cloudy.png",
+      "cloudy": "weather_cloudy.png",
+      "fog": "weather_fog.png",
+      "drizzle": "weather_drizzle.png",
+      "rain": "weather_rain.png",
+      "snow": "weather_snow.png",
+      "thunder": "weather_thunder.png"
+    },
+    "mascot": {
+      "ordinary": ["face_happy.png", "face_smile.png", "face_wink.png", "face_bow.png", "face_music.png", "face_sparkle.png", "face_love.png", "face_shades.png"],
+      "tonight": ["face_excited.png", "face_hearts.png", "face_party.png"],
+      "today": ["face_proud.png", "face_laugh.png", "face_cheer.png"],
+      "worried": "face_worried.png",
+      "sleepy": "face_sleepy.png"
+    },
+    "status": {
+      "offline": "status_offline.png",
+      "battery": "status_battery.png",
+      "stale": "status_stale.png"
+    }
+  }
+}

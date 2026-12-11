@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Manga theme's images in components/theme_manga/.
+"""Generates the Manga theme's images in themes/manga/art/.
 
 Comic ink: a round speech balloon, a jagged shout balloon for TONIGHT and
 TODAY, a big-eyed character with manga symbols (sweat drops, sparkles, blush
@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from art import DARK_TONE, LIGHT_TONE, circle, hole, line, poly, rasterise, solid, svg, write_images  # noqa: E402
 
-OUT = "components/theme_manga"
+OUT = "themes/manga/art"
 
 
 def stroke(d, w=2.2, colour="#000"):
@@ -264,7 +264,7 @@ def main():
         w, h, body = piece
         return w, h, rasterise(svg(w, h, body, linecap="round", linejoin="round"), w, h, tmp)
 
-    write_images(os.path.join(OUT, "manga.c"), "tools/themes/make_manga.py", "theme_manga.h", "manga", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

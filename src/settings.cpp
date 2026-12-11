@@ -28,7 +28,31 @@ constexpr const char* TAG = "settings";
 
 // Flash key. Change it when Settings' layout changes, and convert the old
 // layout in load(), so saved settings aren't lost.
-constexpr const char* KEY = "settings_v3";
+constexpr const char* KEY = "settings_v4";
+
+// Layout saved by firmware that kept the theme's position in a fixed list,
+// before themes became packs.
+constexpr const char* KEY_V3 = "settings_v3";
+struct SettingsV3 {
+  char wifiSsid[33];
+  char wifiPassword[65];
+  char councilAddressId[24];
+  bool useOnlineWeather;
+  double latitude;
+  double longitude;
+  int binNightHour;
+  bool unusedBinNightLed;
+  int lowBatteryPercent;
+  bool displayFlip;
+  bool displayDithering;
+  float temperatureOffsetC;
+  int refreshIntervalHours;
+  bool stayAwakeOnUsb;
+  bool autoUpdate;
+  int theme;
+};
+// The v3 theme positions. Never change this list.
+const char* const V3_THEMES[] = {"doodle", "cyber", "formal", "kawaii", "manga", "arcade"};
 
 // Layout saved by firmware before themes were added.
 constexpr const char* KEY_V2 = "settings_v2";
@@ -87,9 +111,16 @@ Settings defaults() {
   s.refreshIntervalHours = REFRESH_INTERVAL_HOURS;
   s.stayAwakeOnUsb = STAY_AWAKE_ON_USB;
   s.autoUpdate = AUTO_UPDATE;
-  s.theme = 0;
+  strncpy(s.theme, themes::key(0), sizeof(s.theme) - 1);
   return s;
 }
+
+// Saved settings can name a theme this firmware doesn't have (a newer
+// firmware's, once themes can be downloaded). The board draws the default
+// instead, so validate() doesn't reject it and lose the rest of the
+// settings; only the config page refuses an unknown theme. This just makes
+// sure the saved name ends.
+void ensureTerminated(Settings& s) { s.theme[sizeof(s.theme) - 1] = '\0'; }
 
 std::string validate(const Settings& s) {
   const size_t ssid = strlen(s.wifiSsid);
@@ -124,7 +155,6 @@ std::string validate(const Settings& s) {
   if (s.refreshIntervalHours < 1 || s.refreshIntervalHours > 168) {
     return "Refresh interval must be 1 to 168 hours";
   }
-  if (s.theme < 0 || static_cast<size_t>(s.theme) >= themes::count()) return "Unknown theme";
   return "";
 }
 
@@ -142,6 +172,7 @@ void load() {
   current = defaults();
   Settings saved;
   if (storage::load(KEY, &saved, sizeof(saved)) == ESP_OK) {
+    ensureTerminated(saved);
     // Settings saved before the reminder had a floor could have it lower
     // (0 used to turn it off). Raise it rather than reject the whole set.
     if (saved.lowBatteryPercent < MIN_LOW_BATTERY_PERCENT) {
@@ -156,6 +187,35 @@ void load() {
 
   // Convert settings saved in an older layout, keeping the new fields at
   // their defaults, and save them in the current one.
+  SettingsV3 v3;
+  if (storage::load(KEY_V3, &v3, sizeof(v3)) == ESP_OK) {
+    Settings converted = defaults();
+    memcpy(converted.wifiSsid, v3.wifiSsid, sizeof(v3.wifiSsid));
+    memcpy(converted.wifiPassword, v3.wifiPassword, sizeof(v3.wifiPassword));
+    memcpy(converted.councilAddressId, v3.councilAddressId, sizeof(v3.councilAddressId));
+    converted.useOnlineWeather = v3.useOnlineWeather;
+    converted.latitude = v3.latitude;
+    converted.longitude = v3.longitude;
+    converted.binNightHour = v3.binNightHour;
+    converted.lowBatteryPercent = std::max<int>(v3.lowBatteryPercent, MIN_LOW_BATTERY_PERCENT);
+    converted.displayFlip = v3.displayFlip;
+    converted.displayDithering = v3.displayDithering;
+    converted.temperatureOffsetC = v3.temperatureOffsetC;
+    converted.refreshIntervalHours = v3.refreshIntervalHours;
+    converted.stayAwakeOnUsb = v3.stayAwakeOnUsb;
+    converted.autoUpdate = v3.autoUpdate;
+    if (v3.theme >= 0 && v3.theme < static_cast<int>(sizeof(V3_THEMES) / sizeof(V3_THEMES[0]))) {
+      strncpy(converted.theme, V3_THEMES[v3.theme], sizeof(converted.theme) - 1);
+    }
+    // The old copy stays, so a rollback to the previous firmware keeps its
+    // settings. reset() clears it.
+    if (validate(converted).empty()) {
+      current = converted;  // even if saving fails, rather than lose Wi-Fi
+      if (save(converted).empty()) ESP_LOGI(TAG, "converted saved settings to the current format");
+    }
+    return;
+  }
+
   SettingsV2 v2;
   if (storage::load(KEY_V2, &v2, sizeof(v2)) == ESP_OK) {
     Settings converted = defaults();
@@ -233,6 +293,7 @@ esp_err_t reset() {
   current = defaults();
   storage::erase(KEY_V1);
   storage::erase(KEY_V2);
+  storage::erase(KEY_V3);
   return storage::erase(KEY);
 }
 
@@ -258,13 +319,14 @@ cJSON* toJson(const Settings& s) {
   cJSON_AddNumberToObject(json, "refreshIntervalHours", s.refreshIntervalHours);
   cJSON_AddBoolToObject(json, "stayAwakeOnUsb", s.stayAwakeOnUsb);
   cJSON_AddBoolToObject(json, "autoUpdate", s.autoUpdate);
-  cJSON_AddStringToObject(json, "theme", themes::at(s.theme).key);
+  // The theme being drawn: the default if the saved one isn't here.
+  cJSON_AddStringToObject(json, "theme", themes::find(s.theme) >= 0 ? s.theme : themes::key(0));
   // The themes this firmware has, for the config page's list.
   cJSON* list = cJSON_AddArrayToObject(json, "themes");
   for (size_t i = 0; i < themes::count(); ++i) {
     cJSON* theme = cJSON_CreateObject();
-    cJSON_AddStringToObject(theme, "key", themes::at(i).key);
-    cJSON_AddStringToObject(theme, "name", themes::at(i).name);
+    cJSON_AddStringToObject(theme, "key", themes::key(i));
+    cJSON_AddStringToObject(theme, "name", themes::name(i));
     cJSON_AddItemToArray(list, theme);
   }
   return json;
@@ -338,7 +400,8 @@ std::string applyJson(const cJSON* json, Settings& s) {
   if ((item = cJSON_GetObjectItem(json, "theme")) != nullptr) {
     const int index = cJSON_IsString(item) ? themes::find(item->valuestring) : -1;
     if (index < 0) return "Unknown theme";
-    s.theme = index;
+    memset(s.theme, 0, sizeof(s.theme));
+    strncpy(s.theme, themes::key(index), sizeof(s.theme) - 1);
   }
   return "";
 }

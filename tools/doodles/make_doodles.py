@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the pen-doodle images in components/doodles/.
+"""Generates the pen-doodle images in themes/doodle/art/.
 
 Draws each piece (speech bubble, bins, weather, Binny's faces, status icons)
 as SVG, roughens the lines with an SVG turbulence filter so they wobble like
@@ -19,7 +19,7 @@ import zlib
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "themes"))
 from art import CANVAS, rasterise, scale_for, write_images  # noqa: E402
 
-OUT = "components/doodles"
+OUT = "themes/doodle/art"
 
 
 def svg(w, h, body, seed, wobble, wavelength=9):
@@ -193,7 +193,7 @@ def main():
         seed = zlib.crc32(name.encode()) % 1000  # stable per piece
         return w, h, rasterise(svg(w, h, body, seed, wobble), w, h, tmp)
 
-    write_images(os.path.join(OUT, "doodles.c"), "tools/doodles/make_doodles.py", "doodles.h", "doodle", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

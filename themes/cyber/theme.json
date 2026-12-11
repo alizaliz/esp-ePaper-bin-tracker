@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "key": "cyber",
+  "name": "Cyber",
+  "about": "Cyber: a HUD panel, terminal lettering and a robot whose face is LED pixels on its visor, light on a black screen.",
+  "dark": true,
+  "fonts": {
+    "cyber34": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/chakrapetch/ChakraPetch-Bold.ttf",
+      "size": 34,
+      "bpp": 2,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°"
+    },
+    "cyber24": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/chakrapetch/ChakraPetch-Bold.ttf",
+      "size": 24,
+      "bpp": 2,
+      "characters": "0123456789-°"
+    },
+    "cyber15": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf",
+      "size": 15,
+      "bpp": 2,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°>_/"
+    }
+  },
+  "lettering": {
+    "day": "cyber34",
+    "loud": "cyber34",
+    "temperature": "cyber24",
+    "small": "cyber15",
+    "capHeightPercent": 0
+  },
+  "phrases": {
+    "binsOut": "> NEXT PICKUP",
+    "lastKnown": "> CACHED DATA",
+    "tonightWord": "TONIGHT",
+    "todayWord": "TODAY",
+    "inside": "INDOOR",
+    "batteryFlat": "> BATTERY FLAT",
+    "charge": "CHARGE",
+    "plugIn": "CONNECT",
+    "usbC": "USB-C"
+  },
+  "layout": {
+    "spacing": {
+      "introTop": 0,
+      "introGap": 8,
+      "dayGap": 6,
+      "loudTop": 18,
+      "loudGap": 8
+    },
+    "introOnBorder": true
+  },
+  "art": {
+    "convert": "threshold",
+    "bubble": "panel.png",
+    "bubbleLoud": "panel_loud.png",
+    "bins": {
+      "rubbish": "bin_rubbish.png",
+      "recycling": "bin_recycling.png",
+      "food": "bin_food.png"
+    },
+    "weather": {
+      "clear": "weather_clear.png",
+      "partly_cloudy": "weather_partly_cloudy.png",
+      "cloudy": "weather_cloudy.png",
+      "fog": "weather_fog.png",
+      "drizzle": "weather_drizzle.png",
+      "rain": "weather_rain.png",
+      "snow": "weather_snow.png",
+      "thunder": "weather_thunder.png"
+    },
+    "mascot": {
+      "ordinary": ["face_happy.png", "face_wink.png", "face_grin.png", "face_scan.png", "face_shades.png", "face_music.png", "face_glitch.png", "face_hot.png"],
+      "tonight": ["face_excited.png", "face_alarm.png", "face_hearts.png"],
+      "today": ["face_proud.png", "face_laugh.png", "face_victory.png"],
+      "worried": "face_worried.png",
+      "sleepy": "face_sleepy.png"
+    },
+    "status": {
+      "offline": "status_offline.png",
+      "battery": "status_battery.png",
+      "stale": "status_stale.png"
+    }
+  }
+}

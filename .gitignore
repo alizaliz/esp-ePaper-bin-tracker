@@ -20,7 +20,7 @@ compile_commands.json
 managed_components/
 
 # Tool caches and output
-tools/fonts/.cache/
+tools/themes/.cache/
 tools/preview/out/
 
 # Local setup: Python environment and personal default settings

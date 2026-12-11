@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Cyber theme's images in components/theme_cyber/.
+"""Generates the Cyber theme's images in themes/cyber/art/.
 
 Crisp geometric line art: HUD panels with cut corners, wireframe weather, and
 a robot mascot whose expressions are LED pixels on its visor. Drawn black on
@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from art import hole, line, poly, rasterise, solid, svg, write_images  # noqa: E402
 
-OUT = "components/theme_cyber"
+OUT = "themes/cyber/art"
 
 
 def octagon(cx, cy, r):
@@ -281,7 +281,7 @@ def main():
         w, h, body = piece
         return w, h, rasterise(svg(w, h, body), w, h, tmp)
 
-    write_images(os.path.join(OUT, "cyber.c"), "tools/themes/make_cyber.py", "theme_cyber.h", "cyber", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ struct Settings {
   int refreshIntervalHours;
   bool stayAwakeOnUsb;
   bool autoUpdate;
-  int theme;  // index into themes::at(), see src/ui/theme.h
+  char theme[16];  // the theme's key, see src/ui/theme.h; an unknown key draws the default theme
 };
 
 // The low battery warning can't be set below this: the board switches itself

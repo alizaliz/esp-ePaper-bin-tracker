@@ -4,9 +4,11 @@
 
 #include "lvgl.h"
 
-// A theme is the art, lettering and wording the screen is drawn with. Every
-// theme fills the same slots, so the layout in bin_screen.cpp works for all
-// of them. The table of what each theme needs is in docs/themes.md.
+// A theme is the art, lettering, wording and layout the screen is drawn
+// with. Every theme fills the same slots, so bin_screen.cpp can draw any of
+// them. Themes come from theme packs (src/ui/theme_pack.h), which point into
+// the pack's data rather than copying it. The table of what each theme needs
+// is in docs/themes.md.
 struct Theme {
   const char* key;   // saved in settings and sent to the config page, e.g. "cyber"
   const char* name;  // shown on the config page
@@ -38,6 +40,20 @@ struct Theme {
   // Sets the intro on a patch of paper, so it can sit on the bubble's border
   // like a title.
   bool introOnBorder;
+
+  // Where things go on the 200x200 screen. A pack can move them; these are
+  // the defaults (the same as in tools/themes/build_pack.py).
+  struct Layout {
+    int bubbleX = 8, bubbleY = 4;
+    int bubbleCentreX = 92;  // middle of the bubble's body, from its left edge
+    int binStep = 42;        // between the bin icons' centres
+    int mascotX = 8, mascotY = 112;
+    int weatherX = 112, weatherY = 116;
+    int statusX = 90, statusY = 116, statusStep = 25;  // stacked status icons
+    // The forecast temperature, from the weather icon's top left. crowdedX is
+    // used when a third status icon sits where the label usually starts.
+    int temperatureX = -8, temperatureCrowdedX = 3, temperatureY = 46;
+  } layout;
 
   // Art. Sizes are fixed by the layout.
   const lv_image_dsc_t* bubble;      // 184x108, around the pickup day; tail towards the mascot
@@ -78,12 +94,21 @@ struct Theme {
 
 namespace themes {
 
-// The themes built into the firmware. Index 0 is the default, and a saved
-// index that's out of range falls back to it.
+// The themes built into the firmware. Index 0 is the default.
 size_t count();
-const Theme& at(size_t index);
+
+// A theme's key and name, read without loading the whole theme.
+const char* key(size_t index);
+const char* name(size_t index);
 
 // Index of the theme with this key, or -1.
 int find(const char* key);
+
+// A theme, loaded the first time it's asked for. Falls back to the default
+// if the index is out of range or the pack can't be read.
+const Theme& at(size_t index);
+
+// The theme with this key, or the default if there's none.
+const Theme& get(const char* key);
 
 }  // namespace themes

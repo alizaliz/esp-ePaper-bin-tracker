@@ -1,6 +1,8 @@
 # Themes
 
-A theme is the art, lettering and wording the screen is drawn with. The layout stays the same: a speech panel with the pickup day and bins, the mascot below it, and the weather beside the mascot. Themes are chosen on the settings page under **Look**.
+A theme is the art, lettering, wording and layout the screen is drawn with. Every theme has the same parts: a speech panel with the pickup day and bins, the mascot below it, and the weather beside the mascot. Themes are chosen on the settings page under **Look**.
+
+Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, and its art as PNGs. `tools/themes/build_pack.py` turns the folder into a **theme pack**, one file the firmware reads in place (format: [theme-packs.md](theme-packs.md)). The packs for the themes listed in `themes/themes.json` are built into the firmware.
 
 | Theme | Status | Screen |
 | --- | --- | --- |
@@ -13,7 +15,7 @@ A theme is the art, lettering and wording the screen is drawn with. The layout s
 
 ## What every theme needs
 
-Every theme fills the same slots, defined in [`src/ui/theme.h`](../src/ui/theme.h): 32 images, 3 or 4 fonts and 9 phrases. Images are 1-bit with a transparent background. Draw them black on white; dark themes are recoloured to white on black.
+Every theme fills the same slots, defined in [`src/ui/theme.h`](../src/ui/theme.h): 32 images, 3 or 4 fonts and 9 phrases. On the device, images are 1-bit with a transparent background. Draw them black on white; dark themes are recoloured to white on black.
 
 | Slot | Count | Size (px) | Notes |
 | --- | --- | --- | --- |
@@ -51,8 +53,8 @@ This is everything a theme's art and lettering has to fit. It applies to new the
 ### The screen
 
 - The panel is 200×200 pixels, about 1.5 inches across. It shows only black and white: no greys and no colour.
-- Every image is drawn at its exact size, in pixels, at a fixed place on the screen (see the diagram). Nothing is scaled, so draw at 1× or on a grid that divides the size exactly (Kawaii pixel uses 3×, Arcade 4×).
-- **Shading:** use dithering, dot screentone or hatching. Manga's dot screentone is a good example. Smooth greys are rounded to black or white.
+- Every image is shown at its exact size, in pixels, at a fixed place on the screen (see the diagram). Deliver each image at that size or a whole multiple of it (2×, 4×, 8×); larger images are averaged down to size when the pack is built. Pixel art looks crispest drawn at 1× or on a grid that divides the size exactly (Kawaii pixel uses 3×, Arcade 4×).
+- **Shading:** either draw it as dithering, dot screentone or hatching (Manga's dot screentone is a good example), or deliver greys and have the pack builder dither them (see [Converting to black and white](#converting-to-black-and-white)). Without that, greys are rounded to black or white.
 - **Lines:** make main outlines at least 2px thick; 1px lines are fine for small details. Very thin or isolated pixels can look broken on e-paper.
 - **The edges:** leave a margin so nothing touches the screen's edges; the slot positions already allow for this.
 
@@ -138,36 +140,38 @@ The device draws all text with fonts, so never put words into the images. A them
 
 ### Limits
 
-- **Flash:** every theme is built into every board. Keep a theme to about **45KB**: 32 images take about 30KB, and 2-bit or 1-bit fonts take about 10–15KB. Each extra mascot face costs about 1KB, and 4-bit fonts cost about twice as much.
-- **Counts:** changing how many faces a group has, or adding images, needs a developer to update `src/ui/theme_<key>.cpp`. Redrawing an existing file doesn't.
+- **Flash:** every built-in theme is in every board. Keep a theme to about **45KB**: 32 images take about 30KB, and 2-bit or 1-bit fonts take about 10–15KB. Each extra mascot face costs about 1KB, and 4-bit fonts cost about twice as much.
+- **Counts:** a mood can have any number of faces (at least one). Add or remove them in the lists in the theme's `theme.json`.
 - **Original work only:** no characters, logos or distinctive looks belonging to someone else. Arcade is in a general 80s arcade style rather than Pac-Man's.
 
 ### What to deliver
 
-- **Images:** one PNG per image, with the same file name and exact pixel size as the exported pack. Use only black and white, with no anti-aliasing. Greys and partial transparency are rounded and flagged on import.
+- **Images:** one PNG per image, with the same file name as the exported pack, at the slot's size or a whole multiple of it. Black and white with no anti-aliasing gives exactly what you drew. Greys and partial transparency are rounded and flagged on import, unless the image is set to be dithered.
 - **Sources:** optionally, the source files (PSD, Aseprite, SVG) for later edits.
 - **Fonts:** the font files with their licences, or links to them.
 - **Phrases:** the wording, as text.
 
 ### Workflow
 
-1. **Export** the current art as a pack:
+1. **Export** the current art:
 
    ```sh
    python3 tools/themes/art_pack.py export <key> art/<key>
    ```
 
-   The pack has every image as a PNG at its exact size, and a `MANIFEST.md` saying which slot each file fills. Send it to the artist with this brief and the theme's sheet.
-2. The artist redraws files in place, keeping the names and sizes.
-3. **Import** the redrawn pack, which rewrites the theme's images in `components/`. Import needs macOS.
+   The folder has every image as a PNG, and a `MANIFEST.md` saying which slot each file fills and its size. Send it to the artist with this brief and the theme's sheet.
+2. The artist redraws files in place, keeping the names.
+3. **Import** the redrawn art. This copies it into `themes/<key>/art/` and rebuilds the theme's pack:
 
    ```sh
    python3 tools/themes/art_pack.py import <key> art/<key>
    ```
 
-   Missing files and wrong sizes stop the import before anything is written.
+   Missing files and wrong sizes stop the import before anything is copied.
 4. **Check:** run `tools/preview/run.sh` and look at `tools/preview/out/themes/<key>/` (Doodle's screens go to `tools/preview/out/`). Redraw the sheet, check the XIAO build size, then flash and look at the real panel. E-paper looks different from a screen.
-5. **Stop the generator:** once imported, the artist's PNGs are the source, so don't run `tools/themes/make_<key>.py` for that theme again; it would overwrite them. Keep the pack (for example in `art/<key>/`) and re-import after each round.
+5. **Stop the generator:** once imported, the artist's PNGs are the source, so don't run `tools/themes/make_<key>.py` for that theme again; it would overwrite them.
+
+To add or remove faces, edit the lists under `art.mascot` in `theme.json`, then rebuild the pack.
 
 ## The themes
 
@@ -182,20 +186,59 @@ The device draws all text with fonts, so never put words into the images. A them
 
 Arcade is the requested "Pacman" theme. It uses its own sprites in a general 80s arcade style; Pac-Man's characters, maze and look belong to someone else, so they aren't copied. Press Start 2P's "8" has a slanted waist, so it can look a little like an "S".
 
+## theme.json
+
+Everything about a theme except its art, with the art referred to by file name. Copy an existing theme's file as a starting point; [`themes/kawaii/theme.json`](../themes/kawaii/theme.json) is a typical one.
+
+| Field | What it is |
+| --- | --- |
+| `format` | Always `1` for now |
+| `key` | Short name, the same as the folder: up to 15 of `a–z 0–9 - _`. Saved in the board's settings, so don't change it once released. |
+| `name` | Shown on the settings page |
+| `dark` | `true` for light ink on a black screen |
+| `fonts` | Named fonts. Each has `font` (a URL, downloaded once and cached, or a file in the theme's folder), `size` in pixels, `bpp` (1, 2 or 4 bits per pixel) and `characters`, the only characters included. |
+| `lettering` | Which named font fills each slot: `day`, `loud`, `temperature` and `small`; slots can share one. `capHeightPercent` is the capitals' height as a share of the ascent, or 0 to measure the "H". |
+| `phrases` | The 9 phrases: `binsOut`, `lastKnown`, `tonightWord`, `todayWord`, `inside`, `batteryFlat`, `charge`, `plugIn`, `usbC` |
+| `layout` | `spacing` down the speech panel (`introTop`, `introGap`, `dayGap`, `loudTop`, `loudGap`, see `src/ui/theme.h`) and `introOnBorder`. Optionally, where each part goes: `bubble`, `bins`, `mascot`, `weather`, `status` and `temperature`, with the defaults in `LAYOUT` in `tools/themes/build_pack.py`. Leave these out to use the standard layout. |
+| `art` | The PNG in `art/` for each slot: `bubble`, `bubbleLoud`, `bins`, `weather`, `mascot` (lists for `ordinary`, `tonight` and `today`, in the order they're picked, then `worried` and `sleepy`) and `status`. `convert` sets how images become black and white (below). |
+| `about` | Optional notes about the theme, for people; not built into the pack |
+
+### Converting to black and white
+
+The panel shows only black and white, so the pack builder converts each image. Set `convert` under `art` for the whole theme, or per image by giving an object instead of a file name: `{"file": "face_sleepy.png", "convert": "ordered"}`.
+
+| `convert` | Result | Use for |
+| --- | --- | --- |
+| `threshold` (the default) | Each pixel darker than `level` (default 128) becomes ink | Line art and pixel art drawn in black and white |
+| `ordered` | Greys become a regular dot pattern (8×8 Bayer) | Shading and soft art; even, screentone-like, and calm on e-paper |
+| `diffuse` | Greys become scattered dots (Floyd–Steinberg) | Detailed or photographic art |
+
+Larger images are averaged down to the slot's size first, so an artist can deliver smooth, anti-aliased art at 4× and have it converted cleanly. Check the result in the preview: fine detail below a pixel or two at the real size is lost.
+
+## Building packs
+
+```sh
+python3 tools/themes/build_pack.py            # every theme in themes/themes.json
+python3 tools/themes/build_pack.py kawaii     # one theme
+python3 tools/themes/build_pack.py --out dist # also write <key>.theme files
+```
+
+It writes `components/theme_packs/pack_<key>.c` for each built-in theme, and the list of them. Commit those with the theme's source; CI checks they match. The first build converts the fonts with `lv_font_conv`, which needs Node.js; converted fonts are cached in `tools/themes/.cache/`. Nothing else needs installing, and it runs on any system. The drawing scripts (`make_<key>.py`) still need macOS.
+
 ## Flash budget
 
-Every theme is built into every board. The XIAO's app slot is the tight one (1.875MB):
+Every built-in theme is in every board. The XIAO's app slot is the tight one (1.875MB): with all six themes, the app is 1,829,412 bytes, leaving 134KB.
 
-| | XIAO app size | Free |
-| --- | --- | --- |
-| Doodle only | 1,618,680 bytes | 347KB |
-| Doodle and Cyber | 1,655,322 bytes | 310KB |
-| Doodle, Cyber and Formal | 1,682,388 bytes | 284KB |
-| Doodle, Cyber, Formal and Kawaii pixel | 1,718,220 bytes | 248KB |
-| All but Arcade (adding Manga) | 1,756,476 bytes | 210KB |
-| All six | 1,788,812 bytes | 177KB |
+| Theme | Pack size |
+| --- | --- |
+| Doodle | 52,364 bytes (4-bit fonts) |
+| Cyber | 37,924 bytes |
+| Formal | 28,340 bytes (one seal per mood instead of 16 faces) |
+| Kawaii pixel | 37,224 bytes |
+| Manga | 39,712 bytes |
+| Arcade | 33,788 bytes |
 
-Cyber added about 37KB: 32 images, and 2-bit fonts with the day font reused for the loud words. Formal added about 27KB, with one seal per mood instead of 16 faces, Kawaii pixel about 36KB, Manga about 38KB and Arcade about 32KB. Doodle's 4-bit fonts cost about twice as much. To keep future themes small:
+To keep themes small:
 
 - Use 2-bit fonts, or 1-bit for pixel fonts. The panel is 1-bit, so 4-bit smoothing is mostly wasted.
 - Pixel art can be drawn straight onto a grid with `Grid` in `tools/themes/art.py`, without the SVG step.
@@ -206,9 +249,8 @@ Cyber added about 37KB: 32 images, and 2-bit fonts with the day font reused for 
 
 ## Adding a theme
 
-1. Draw its images in `tools/themes/make_<key>.py`, using `tools/themes/art.py` to rasterise and write them. Copy `make_cyber.py` (SVG line art) or `make_arcade.py` (pixel art) as a starting point.
-2. Add its fonts to `tools/fonts/generate.sh`, writing to `components/theme_<key>/`.
-3. Give the component a `CMakeLists.txt` and a header declaring the images and fonts.
-4. Fill in a `Theme` in `src/ui/theme_<key>.cpp`, and add it to the end of the list in `src/ui/themes.cpp`. Saved settings store the theme's position in that list, so never reorder it.
-5. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then check the size of the XIAO build.
-6. Make its sheet with `tools/themes/art_pack.py sheet`, add it to [Theme sheets](#theme-sheets), and add it to the theme list in the script's help text.
+1. Make a folder `themes/<key>/` with a `theme.json` (copy another theme's) and an `art/` folder.
+2. Draw its images: with an artist (see [Workflow](#workflow)), or in a script like `tools/themes/make_cyber.py` (SVG line art) or `make_arcade.py` (pixel art), which write PNGs into `themes/<key>/art/`.
+3. Add its key to the end of `builtIn` in `themes/themes.json`, then run `python3 tools/themes/build_pack.py <key>`.
+4. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then tune `layout.spacing` and check the size of the XIAO build.
+5. Make its sheet with `tools/themes/art_pack.py sheet`, and add it to [Theme sheets](#theme-sheets).

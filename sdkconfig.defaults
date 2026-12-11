@@ -10,8 +10,8 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_LV_COLOR_DEPTH_8=y
 # Use the system heap rather than LVGL's own fixed-size memory pool.
 CONFIG_LV_USE_CLIB_MALLOC=y
-# LVGL's default font; the screen itself uses the generated fonts in
-# components/fonts.
+# LVGL's default font; the screen itself uses the fonts in each theme's pack
+# (components/theme_packs).
 CONFIG_LV_FONT_MONTSERRAT_14=y
 # QR codes, for the setup screen's link to the config page.
 CONFIG_LV_USE_QRCODE=y

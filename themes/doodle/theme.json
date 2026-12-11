@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "key": "doodle",
+  "name": "Doodle",
+  "about": "The original look: pen doodles and Gochi Hand handwriting, with Binny the smiley as the mascot.",
+  "dark": false,
+  "fonts": {
+    "hand42": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/gochihand/GochiHand-Regular.ttf",
+      "size": 42,
+      "bpp": 4,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -°"
+    },
+    "hand38": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/gochihand/GochiHand-Regular.ttf",
+      "size": 38,
+      "bpp": 4,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
+    },
+    "hand24": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/gochihand/GochiHand-Regular.ttf",
+      "size": 24,
+      "bpp": 4,
+      "characters": "0123456789-°"
+    },
+    "hand20": {
+      "font": "https://github.com/google/fonts/raw/main/ofl/gochihand/GochiHand-Regular.ttf",
+      "size": 20,
+      "bpp": 4,
+      "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !'.,:-°"
+    }
+  },
+  "lettering": {
+    "day": "hand42",
+    "loud": "hand38",
+    "temperature": "hand24",
+    "small": "hand20",
+    "capHeightPercent": 72
+  },
+  "phrases": {
+    "binsOut": "Bins out",
+    "lastKnown": "Last known",
+    "tonightWord": "TONIGHT",
+    "todayWord": "TODAY",
+    "inside": "inside",
+    "batteryFlat": "Battery flat",
+    "charge": "CHARGE",
+    "plugIn": "Plug in",
+    "usbC": "USB-C"
+  },
+  "layout": {
+    "spacing": {
+      "introTop": 9,
+      "introGap": 10,
+      "dayGap": 7,
+      "loudTop": 14,
+      "loudGap": 12
+    },
+    "introOnBorder": false
+  },
+  "art": {
+    "convert": "threshold",
+    "bubble": "bubble.png",
+    "bubbleLoud": "bubble_loud.png",
+    "bins": {
+      "rubbish": "bin_rubbish.png",
+      "recycling": "bin_recycling.png",
+      "food": "bin_food.png"
+    },
+    "weather": {
+      "clear": "weather_clear.png",
+      "partly_cloudy": "weather_partly_cloudy.png",
+      "cloudy": "weather_cloudy.png",
+      "fog": "weather_fog.png",
+      "drizzle": "weather_drizzle.png",
+      "rain": "weather_rain.png",
+      "snow": "weather_snow.png",
+      "thunder": "weather_thunder.png"
+    },
+    "mascot": {
+      "ordinary": ["face_happy.png", "face_grin.png", "face_wink.png", "face_blush.png", "face_whistle.png", "face_melty.png", "face_glasses.png", "face_hot.png"],
+      "tonight": ["face_excited.png", "face_party.png", "face_hearts.png"],
+      "today": ["face_proud.png", "face_laugh.png", "face_halo.png"],
+      "worried": "face_worried.png",
+      "sleepy": "face_sleepy.png"
+    },
+    "status": {
+      "offline": "status_offline.png",
+      "battery": "status_battery.png",
+      "stale": "status_stale.png"
+    }
+  }
+}

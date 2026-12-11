@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Formal theme's images in components/theme_formal/.
+"""Generates the Formal theme's images in themes/formal/art/.
 
 Plain and serious: a ruled panel with a double border, solid pictograms like
 signage, and a round seal instead of a face, with a symbol for the day (a
@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from art import circle, hole, line, poly, rasterise, solid, svg, write_images  # noqa: E402
 
-OUT = "components/theme_formal"
+OUT = "themes/formal/art"
 
 
 def diamond(x, y, r):
@@ -152,7 +152,7 @@ def main():
         w, h, body = piece
         return w, h, rasterise(svg(w, h, body, linejoin="round"), w, h, tmp)
 
-    write_images(os.path.join(OUT, "formal.c"), "tools/themes/make_formal.py", "theme_formal.h", "formal", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

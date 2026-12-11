@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Arcade theme's images in components/theme_arcade/.
+"""Generates the Arcade theme's images in themes/arcade/art/.
 
 An original 80s arcade look, light on a black screen: a double-line cabinet
 frame, a chunky 16x16 sprite hero with power-ups (coins, stars, hearts, a
@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from art import Grid, box, disc, write_images  # noqa: E402
 
-OUT = "components/theme_arcade"
+OUT = "themes/arcade/art"
 
 
 # Cabinet frame: 92x54 cells at 2x = 184x108. Two lines with cut corners and
@@ -259,7 +259,7 @@ def main():
         grid, scale, w, h = piece
         return w, h, grid.bits(scale, w, h)
 
-    write_images(os.path.join(OUT, "arcade.c"), "tools/themes/make_arcade.py", "theme_arcade.h", "arcade", ART, render)
+    write_images(OUT, ART, render)
 
 
 if __name__ == "__main__":

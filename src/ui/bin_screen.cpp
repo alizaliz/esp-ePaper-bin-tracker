@@ -7,14 +7,9 @@
 namespace {
 
 // Layout, top to bottom: a speech bubble with the pickup day and the bins
-// going out, then the mascot "saying" it, with the midday forecast beside it.
-// The theme supplies the art, lettering and wording.
-constexpr int BUBBLE_X = 8, BUBBLE_Y = 4;     // 184x108 image, tail included
-constexpr int CENTRE_X = BUBBLE_X + 92;       // centre of the bubble's body
-constexpr int BIN_STEP = 42;                  // between bin icons (34px)
-constexpr int MASCOT_X = 8, MASCOT_Y = 112;   // 84px image
-constexpr int WEATHER_X = 112, WEATHER_Y = 116;  // 84x70 image
-constexpr int STATUS_X = 90, STATUS_Y = 116, STATUS_STEP = 25;  // 22px icons, between the mascot and the weather
+// going out, then the mascot "saying" it, with the midday forecast beside it
+// and status icons between them. The theme supplies the art, lettering and
+// wording, and where each piece goes (Theme::Layout).
 
 const char* const DAYS[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
@@ -114,23 +109,31 @@ const lv_image_dsc_t* weatherIcon(const Theme& theme, Sky sky) {
   return index >= 0 && index < 8 ? theme.weather[index] : nullptr;
 }
 
+// Middle of the bubble's body, where its lines of text are centred.
+int bubbleCentre(const Theme& theme) { return theme.layout.bubbleX + theme.layout.bubbleCentreX; }
+
+// Middle of the weather icon, where the indoor temperature goes without one.
+int weatherCentre(const Theme& theme) { return theme.layout.weatherX + theme.weather[0]->header.w / 2; }
+
 void addBubble(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) {
   const bool loud = data.isTonight || data.isToday;
   // Text and bins in the loud bubble are cut out of its fill.
   const lv_color_t ink = loud ? theme.paper() : theme.ink();
-  addImage(screen, loud ? theme.bubbleLoud : theme.bubble, BUBBLE_X, BUBBLE_Y, theme.ink());
+  const Theme::Layout& at = theme.layout;
+  addImage(screen, loud ? theme.bubbleLoud : theme.bubble, at.bubbleX, at.bubbleY, theme.ink());
   const Theme::Spacing& space = theme.spacing;
+  const int centre_x = bubbleCentre(theme);
 
   int bins_y;
   if (loud) {
     lv_obj_t* word = addLabel(screen, data.isTonight ? theme.tonightWord : theme.todayWord, theme.loudFont, ink);
-    bins_y = placeText(word, theme, CENTRE_X, BUBBLE_Y + space.loudTop) + space.loudGap;
+    bins_y = placeText(word, theme, centre_x, at.bubbleY + space.loudTop) + space.loudGap;
   } else {
     char day[12];
     snprintf(day, sizeof(day), "%s %d", DAYS[dayOfWeek(data.pickup)], data.pickup.day);
     lv_obj_t* intro = addIntro(screen, data.isStale ? theme.lastKnown : theme.binsOut, theme, ink);
-    const int below = placeText(intro, theme, CENTRE_X, BUBBLE_Y + space.introTop);
-    bins_y = placeText(addLabel(screen, day, theme.dayFont, ink), theme, CENTRE_X, below + space.introGap) +
+    const int below = placeText(intro, theme, centre_x, at.bubbleY + space.introTop);
+    bins_y = placeText(addLabel(screen, day, theme.dayFont, ink), theme, centre_x, below + space.introGap) +
              space.dayGap;
   }
 
@@ -141,7 +144,7 @@ void addBubble(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) 
   if (data.recycling) bins[count++] = theme.bins[1];
   if (data.foodScraps) bins[count++] = theme.bins[2];
   for (int i = 0; i < count; ++i) {
-    const int centre = CENTRE_X + (2 * i - (count - 1)) * BIN_STEP / 2;
+    const int centre = centre_x + (2 * i - (count - 1)) * at.binStep / 2;
     addImage(screen, bins[i], centre - bins[i]->header.w / 2, bins_y, ink);
   }
 }
@@ -150,8 +153,9 @@ void addBubble(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) 
 // when something needs attention. Returns how many were drawn.
 int addStatus(lv_obj_t* screen, const BinScreenData& data, const Theme& theme) {
   int count = 0;
+  const Theme::Layout& at = theme.layout;
   auto add = [&](const lv_image_dsc_t* icon) {
-    addImage(screen, icon, STATUS_X, STATUS_Y + count++ * STATUS_STEP, theme.ink());
+    addImage(screen, icon, at.statusX, at.statusY + count++ * at.statusStep, theme.ink());
   };
   if (!data.wifiConnected) add(theme.offline);
   if (data.batteryLow) add(theme.battery);
@@ -169,22 +173,25 @@ void addWeather(lv_obj_t* screen, const BinScreenData& data, const Theme& theme,
     snprintf(temperature, sizeof(temperature), "--\xC2\xB0");
   }
 
+  const Theme::Layout& at = theme.layout;
   const lv_image_dsc_t* icon = weatherIcon(theme, data.sky);
   if (icon == nullptr) {
-    constexpr int centre = WEATHER_X + 42;
-    const int below = placeText(addLabel(screen, temperature, theme.dayFont, theme.ink()), theme, centre, WEATHER_Y + 12);
+    const int centre = weatherCentre(theme);
+    const int below =
+        placeText(addLabel(screen, temperature, theme.dayFont, theme.ink()), theme, centre, at.weatherY + 12);
     if (data.hasTemperature) {
       placeText(addLabel(screen, theme.inside, theme.smallFont, theme.ink()), theme, centre, below + 10);
     }
     return;
   }
 
-  addImage(screen, icon, WEATHER_X, WEATHER_Y, theme.ink());
+  addImage(screen, icon, at.weatherX, at.weatherY, theme.ink());
   lv_obj_t* label = addLabel(screen, temperature, theme.temperatureFont, theme.ink());
   addPatch(label, theme, 3, 6);
   // Offset left of the icon so most of it stays visible, unless a third
   // status icon sits there.
-  lv_obj_set_pos(label, status_icons >= 3 ? WEATHER_X + 3 : WEATHER_X - 8, WEATHER_Y + 46);
+  lv_obj_set_pos(label, at.weatherX + (status_icons >= 3 ? at.temperatureCrowdedX : at.temperatureX),
+                 at.weatherY + at.temperatureY);
 }
 
 lv_obj_t* createBlankScreen(const Theme& theme) {
@@ -201,17 +208,19 @@ lv_obj_t* createBlankScreen(const Theme& theme) {
 lv_obj_t* createChargeScreen(const Theme& theme) {
   lv_obj_t* screen = createBlankScreen(theme);
   const lv_color_t ink = theme.ink();
-  addImage(screen, theme.bubble, BUBBLE_X, BUBBLE_Y, ink);
+  const Theme::Layout& at = theme.layout;
+  const int centre_x = bubbleCentre(theme);
+  addImage(screen, theme.bubble, at.bubbleX, at.bubbleY, ink);
   const Theme::Spacing& space = theme.spacing;
   const int below =
-      placeText(addIntro(screen, theme.batteryFlat, theme, ink), theme, CENTRE_X, BUBBLE_Y + space.introTop);
+      placeText(addIntro(screen, theme.batteryFlat, theme, ink), theme, centre_x, at.bubbleY + space.introTop);
   const int bottom =
-      placeText(addLabel(screen, theme.charge, theme.dayFont, ink), theme, CENTRE_X, below + space.introGap);
-  addImage(screen, theme.battery, CENTRE_X - 11, bottom + 9, ink);
-  addImage(screen, theme.sleepy, MASCOT_X, MASCOT_Y, ink);
+      placeText(addLabel(screen, theme.charge, theme.dayFont, ink), theme, centre_x, below + space.introGap);
+  addImage(screen, theme.battery, centre_x - theme.battery->header.w / 2, bottom + 9, ink);
+  addImage(screen, theme.sleepy, at.mascotX, at.mascotY, ink);
   // Where the weather usually goes.
-  constexpr int centre = WEATHER_X + 42;
-  const int next = placeText(addLabel(screen, theme.plugIn, theme.smallFont, ink), theme, centre, WEATHER_Y + 14);
+  const int centre = weatherCentre(theme);
+  const int next = placeText(addLabel(screen, theme.plugIn, theme.smallFont, ink), theme, centre, at.weatherY + 14);
   placeText(addLabel(screen, theme.usbC, theme.smallFont, ink), theme, centre, next + 10);
   return screen;
 }
@@ -238,7 +247,7 @@ lv_obj_t* createSetupScreen(const char* url) {
 lv_obj_t* createBinScreen(const BinScreenData& data, const Theme& theme) {
   lv_obj_t* screen = createBlankScreen(theme);
   addBubble(screen, data, theme);
-  addImage(screen, mascotFace(data, theme), MASCOT_X, MASCOT_Y, theme.ink());
+  addImage(screen, mascotFace(data, theme), theme.layout.mascotX, theme.layout.mascotY, theme.ink());
   addWeather(screen, data, theme, addStatus(screen, data, theme));
   return screen;
 }

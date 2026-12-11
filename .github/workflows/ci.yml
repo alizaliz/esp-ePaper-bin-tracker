@@ -36,12 +36,23 @@ jobs:
         # the ESP-IDF component manager; a second run succeeds.
         run: pio run -e esp32-c6-devkitc-1 -e xiao-esp32c6 || pio run -e esp32-c6-devkitc-1 -e xiao-esp32c6
 
-      - name: Council parser tests
-        run: tests/run.sh
+      # The packs in components/theme_packs/ are generated, so check they
+      # were rebuilt after their source in themes/ last changed.
+      - name: Theme packs match their sources
+        run: |
+          python3 tools/themes/build_pack.py
+          git diff --exit-code --stat components/theme_packs || {
+            echo "::error::Run python3 tools/themes/build_pack.py and commit the result"
+            exit 1
+          }
+
+      - name: Tests
+        run: |
+          sudo apt-get install -y -qq zlib1g-dev
+          tests/run.sh
 
       - name: Render screen previews
         run: |
-          sudo apt-get install -y -qq zlib1g-dev
           tools/preview/run.sh | tee preview.log
           if grep -q WARNING preview.log; then
             echo "::error::Something is drawn off screen"
