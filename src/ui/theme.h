@@ -94,21 +94,35 @@ struct Theme {
 
 namespace themes {
 
-// The themes built into the firmware. Index 0 is the default.
+// Every theme this firmware knows (components/theme_packs/theme_catalog.c):
+// the built-in ones, and ones it downloads (src/theme_store.h). Index 0 is
+// the default, which is always built in.
 size_t count();
 
-// A theme's key and name, read without loading the whole theme.
+// A theme's key and name, which are known without its pack.
 const char* key(size_t index);
 const char* name(size_t index);
+bool isBuiltIn(size_t index);
 
 // Index of the theme with this key, or -1.
 int find(const char* key);
 
+// Whether the theme's pack is here: built in, or downloaded and provided.
+bool isAvailable(size_t index);
+
+// Hands over a downloaded pack, which must already be checked against the
+// catalogue's size and hash and stay where it is until forget(). Replaces
+// any pack provided for that theme before.
+void provide(size_t index, const uint8_t* data, size_t size);
+
+// Drops a downloaded pack, before its flash is erased.
+void forget(size_t index);
+
 // A theme, loaded the first time it's asked for. Falls back to the default
-// if the index is out of range or the pack can't be read.
+// if the index is out of range, its pack isn't here, or it can't be read.
 const Theme& at(size_t index);
 
-// The theme with this key, or the default if there's none.
+// The theme with this key, or the default.
 const Theme& get(const char* key);
 
 }  // namespace themes

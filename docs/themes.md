@@ -2,7 +2,7 @@
 
 A theme is the art, lettering, wording and layout the screen is drawn with. Every theme has the same parts: a speech panel with the pickup day and bins, the mascot below it, and the weather beside the mascot. Themes are chosen on the settings page under **Look**.
 
-Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, and its art as PNGs. `tools/themes/build_pack.py` turns the folder into a **theme pack**, one file the firmware reads in place (format: [theme-packs.md](theme-packs.md)). The packs for the themes listed in `themes/themes.json` are built into the firmware.
+Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, and its art as PNGs. `tools/themes/build_pack.py` turns the folder into a **theme pack**, one file the firmware reads in place (format: [theme-packs.md](theme-packs.md)). `themes/themes.json` lists the themes. Only Doodle, the default, is built into the firmware; the board downloads any other from its release when it's chosen, and shows Doodle until then.
 
 | Theme | Status | Screen |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ The device draws all text with fonts, so never put words into the images. A them
 
 ### Limits
 
-- **Flash:** every built-in theme is in every board. Keep a theme to about **45KB**: 32 images take about 30KB, and 2-bit or 1-bit fonts take about 10–15KB. Each extra mascot face costs about 1KB, and 4-bit fonts cost about twice as much.
+- **Size:** a downloaded theme must fit the board's theme storage: 184KB on the XIAO. Keep a theme to about **45KB** anyway, so downloads stay quick: 32 images take about 30KB, and 2-bit or 1-bit fonts take about 10–15KB. Each extra mascot face costs about 1KB, and 4-bit fonts cost about twice as much.
 - **Counts:** a mood can have any number of faces (at least one). Add or remove them in the lists in the theme's `theme.json`.
 - **Original work only:** no characters, logos or distinctive looks belonging to someone else. Arcade is in a general 80s arcade style rather than Pac-Man's.
 
@@ -223,11 +223,11 @@ python3 tools/themes/build_pack.py kawaii     # one theme
 python3 tools/themes/build_pack.py --out dist # also write <key>.theme files
 ```
 
-It writes `components/theme_packs/pack_<key>.c` for each built-in theme, and the list of them. Commit those with the theme's source; CI checks they match. The first build converts the fonts with `lv_font_conv`, which needs Node.js; converted fonts are cached in `tools/themes/.cache/`. Nothing else needs installing, and it runs on any system. The drawing scripts (`make_<key>.py`) still need macOS.
+It writes `components/theme_packs/pack_<key>.c` for every theme, and the catalogue listing them with their sizes and hashes. Commit those with the theme's source; CI checks they match. The first build converts the fonts with `lv_font_conv`, which needs Node.js; converted fonts are cached in `tools/themes/.cache/`. Nothing else needs installing, and it runs on any system. The drawing scripts (`make_<key>.py`) still need macOS.
 
 ## Flash budget
 
-Every built-in theme is in every board. The XIAO's app slot is the tight one (1.875MB): with all six themes, the app is 1,829,412 bytes, leaving 134KB.
+Only built-in themes take space in the firmware; the others are downloaded into a separate flash partition. The XIAO's app slot is the tight one (1.875MB): with only Doodle built in, the app is 1,656,956 bytes, leaving about 300KB. With all six built in, it was 1,829,412 bytes.
 
 | Theme | Pack size |
 | --- | --- |
@@ -251,6 +251,6 @@ To keep themes small:
 
 1. Make a folder `themes/<key>/` with a `theme.json` (copy another theme's) and an `art/` folder.
 2. Draw its images: with an artist (see [Workflow](#workflow)), or in a script like `tools/themes/make_cyber.py` (SVG line art) or `make_arcade.py` (pixel art), which write PNGs into `themes/<key>/art/`.
-3. Add its key to the end of `builtIn` in `themes/themes.json`, then run `python3 tools/themes/build_pack.py <key>`.
+3. Add its key to the end of `themes` in `themes/themes.json`, then run `python3 tools/themes/build_pack.py <key>`. Boards download it from the next release; add it to `builtIn` only if it must work without a download.
 4. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then tune `layout.spacing` and check the size of the XIAO build.
 5. Make its sheet with `tools/themes/art_pack.py sheet`, and add it to [Theme sheets](#theme-sheets).

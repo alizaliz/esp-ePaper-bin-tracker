@@ -203,6 +203,7 @@
         <label for="theme">Theme</label>
         <select id="theme"></select>
         <div class="hint">The art and lettering on the screen. Changes after the restart.</div>
+        <div class="hint" id="themeDownload" hidden>The board downloads this theme the next time it's online (about 40KB). It shows the built-in one until then.</div>
       </div>
 
       <fieldset id="firmwareFields" disabled>
@@ -595,6 +596,13 @@ function showThemes(themes, current) {
   }
   select.value = current ?? "";
   $("themeCard").hidden = !themes?.length;
+  // Firmware that downloads themes marks which are built in.
+  const note = () => {
+    const t = (themes ?? []).find((t) => t.key === select.value);
+    $("themeDownload").hidden = !t || t.builtIn !== false;
+  };
+  select.onchange = note;
+  note();
 }
 
 function collectSettings() {

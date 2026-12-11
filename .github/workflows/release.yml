@@ -62,7 +62,10 @@ jobs:
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
             0x0 $X/bootloader.bin 0x8000 $X/partitions.bin 0x10000 $X/firmware.bin \
             0x3d0000 $X/ota_data_initial.bin
-          (cd dist && sha256sum *.bin > SHA256SUMS)
+          # Theme packs, which boards download from their own release when
+          # chosen (src/theme_store.cpp builds these addresses).
+          python3 tools/themes/build_pack.py --export dist
+          (cd dist && sha256sum *.bin *.theme > SHA256SUMS)
 
       - name: Publish release
         env:

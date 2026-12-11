@@ -18,7 +18,7 @@ struct Response {
 };
 
 // GETs a URL, streaming the body to on_chunk without buffering it all in
-// memory. https:// URLs are verified against ESP-IDF's certificate bundle;
+// memory. Follows up to 5 redirects. https:// URLs are verified against ESP-IDF's certificate bundle;
 // http:// URLs are plain HTTP.
 // Stops after max_bytes. Fails unless the server returns 200. timeout_ms
 // applies to connecting and to each read. If `response` is given, it gets the

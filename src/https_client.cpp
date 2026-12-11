@@ -64,6 +64,8 @@ esp_err_t onEvent(esp_http_client_event_t* event) {
   return ESP_OK;
 }
 
+constexpr int MAX_REDIRECTS = 5;
+
 }  // namespace
 
 esp_err_t get(const char* url, size_t max_bytes, const ChunkHandler& on_chunk, int timeout_ms,
@@ -74,6 +76,7 @@ esp_err_t get(const char* url, size_t max_bytes, const ChunkHandler& on_chunk, i
   config.timeout_ms = timeout_ms;
   config.crt_bundle_attach = esp_crt_bundle_attach;
   config.buffer_size = 4096;  // response headers must fit (GitHub's API sends ~2KB)
+  config.buffer_size_tx = 2048;  // and the request, after a redirect to a long CDN address
   config.user_agent = userAgent().c_str();
   config.event_handler = onEvent;
   config.user_data = &seen;
@@ -81,15 +84,24 @@ esp_err_t get(const char* url, size_t max_bytes, const ChunkHandler& on_chunk, i
   esp_http_client_handle_t client = esp_http_client_init(&config);
   ESP_RETURN_ON_FALSE(client != nullptr, ESP_FAIL, TAG, "client init failed");
 
-  esp_err_t err = esp_http_client_open(client, 0);
-  if (err == ESP_OK) {
+  // Follows redirects, which GitHub uses for release downloads.
+  esp_err_t err = ESP_OK;
+  for (int redirects = 0;; ++redirects) {
+    err = esp_http_client_open(client, 0);
+    if (err != ESP_OK) break;
     esp_http_client_fetch_headers(client);
-    const int status = esp_http_client_get_status_code(client);
-    seen.status = status;
-    if (status != 200) {
-      ESP_LOGW(TAG, "HTTP %d from %s", status, url);
-      err = ESP_FAIL;
-    }
+    seen.status = esp_http_client_get_status_code(client);
+    const int status = seen.status;
+    const bool redirect = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+    if (!redirect || redirects >= MAX_REDIRECTS) break;
+    esp_http_client_flush_response(client, nullptr);
+    err = esp_http_client_set_redirection(client);
+    esp_http_client_close(client);
+    if (err != ESP_OK) break;
+  }
+  if (err == ESP_OK && seen.status != 200) {
+    ESP_LOGW(TAG, "HTTP %d from %s", seen.status, url);
+    err = ESP_FAIL;
   }
 
   char buf[1024];

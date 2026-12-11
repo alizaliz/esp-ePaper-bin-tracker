@@ -120,6 +120,8 @@ std::string rolledBackVersion() {
 
 const char* currentVersion() { return esp_app_get_description()->version; }
 
+bool isRelease() { return parseVersion(currentVersion()).valid(); }
+
 bool isPendingVerify() {
   esp_ota_img_states_t state;
   return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&

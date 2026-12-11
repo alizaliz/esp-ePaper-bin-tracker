@@ -12,7 +12,7 @@ tests/build/council_parser_test "$@"
 LVGL="managed_components/lvgl__lvgl"
 [ -f tools/preview/build/liblvgl.a ] || tools/preview/run.sh > /dev/null
 # -Wno-#warnings: the preview's lv_conf.h still sets LV_COLOR_DEPTH, which LVGL warns about.
-FLAGS=(-Wno-#warnings -DLV_CONF_INCLUDE_SIMPLE -isystem tools/preview -isystem "$LVGL" -Icomponents/theme_packs)
+FLAGS=(-Wno-#warnings -DTHEME_PACKS_ALL -DLV_CONF_INCLUDE_SIMPLE -isystem tools/preview -isystem "$LVGL" -Icomponents/theme_packs)
 rm -f tests/build/pack_*.o
 for f in components/theme_packs/*.c; do
   cc "${FLAGS[@]}" -c "$f" -o "tests/build/pack_$(basename "$f" .c).o"

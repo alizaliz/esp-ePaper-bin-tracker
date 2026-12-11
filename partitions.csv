@@ -8,3 +8,5 @@ phy_init, data, phy,     0xf000,   0x1000
 ota_0,    app,  ota_0,   0x10000,  0x400000
 ota_1,    app,  ota_1,   0x410000, 0x400000
 otadata,  data, ota,     0x810000, 0x2000
+# Downloaded themes (src/theme_store.cpp, which has the same offset and size).
+themes,   data, 0x40,    0x820000, 0x100000

@@ -2,13 +2,17 @@
 """Builds theme packs: one file per theme with its art, lettering, wording
 and layout, which the firmware reads in place. Run from the repo root:
 
-    python3 tools/themes/build_pack.py [theme ...] [--out DIR]
+    python3 tools/themes/build_pack.py [theme ...]
+    python3 tools/themes/build_pack.py --export DIR
 
 With no themes named, builds every theme in themes/themes.json. Each theme's
 source is a folder, themes/<key>/, with a theme.json and its art as PNGs
-(see docs/themes.md). The packs built into the firmware are written as C to
-components/theme_packs/. With --out, each pack is also written to DIR as
-<key>.theme, the form a board will download.
+(see docs/themes.md). Every pack is written as C to components/theme_packs/,
+with a catalogue of them all (key, name, size and SHA-256); the firmware
+compiles in only the "builtIn" ones and downloads the rest.
+
+--export writes the committed packs to DIR as <key>.theme, the files a board
+downloads from a release. It needs nothing but Python.
 
 Fonts are converted with lv_font_conv, so the first build needs Node.js
 (npx) and an internet connection; converted fonts are cached in
@@ -408,16 +412,43 @@ def c_array(key, data):
     return "\n".join(lines)
 
 
-def write_index(keys):
-    ids = [k.replace("-", "_") for k in keys]
-    lines = ["// The theme packs built into the firmware, in the order of themes/themes.json.",
+def read_c(key):
+    """A committed pack's bytes, from its C file."""
+    src = open(os.path.join(OUT, f"pack_{key}.c")).read()
+    body = src[src.index("= {") + 3:src.index("};")]
+    return bytes(int(v, 16) for v in re.findall(r"0x([0-9a-f]{2})", body))
+
+
+def write_catalogue(all_keys, built_in):
+    """theme_catalog.c, listing every theme, and the component's
+    CMakeLists.txt, which compiles in only the built-in packs. The preview
+    and tests define THEME_PACKS_ALL to have every pack built in."""
+    lines = ["// Every theme this firmware knows, in the order of themes/themes.json. The",
+             "// built-in ones are compiled in; the rest are downloaded from this",
+             "// firmware's release and must match the size and SHA-256 here.",
              "// Written by tools/themes/build_pack.py; do not edit.", '#include "theme_packs.h"', ""]
-    lines += [f"extern const theme_pack_t theme_pack_{i};" for i in ids]
-    lines += ["", "const theme_pack_t* const theme_packs[] = {"] + [f"    &theme_pack_{i}," for i in ids]
-    lines += ["};", f"const size_t theme_pack_count = {len(ids)};", ""]
-    open(os.path.join(OUT, "theme_packs.c"), "w").write("\n".join(lines))
-    srcs = " ".join(["theme_packs.c"] + [f"pack_{k}.c" for k in keys])
-    cmake = ("# The theme packs built into the firmware. Written by\n"
+    for key in all_keys:
+        ident = key.replace("-", "_")
+        if key in built_in:
+            lines.append(f"extern const theme_pack_t theme_pack_{ident};")
+        else:
+            lines += ["#ifdef THEME_PACKS_ALL", f"extern const theme_pack_t theme_pack_{ident};", "#endif"]
+    lines += ["", "const theme_catalog_entry_t theme_catalog[] = {"]
+    for key in all_keys:
+        data = read_c(key)
+        name = json.load(open(os.path.join(THEMES, key, "theme.json")))["name"]
+        digest = ", ".join(f"0x{b:02x}" for b in hashlib.sha256(data).digest())
+        ident = key.replace("-", "_")
+        lines.append(f"    {{{json.dumps(key)}, {json.dumps(name, ensure_ascii=False)}, {len(data)}, {int(key in built_in)},")
+        lines.append(f"     {{{digest}}},")
+        if key in built_in:
+            lines.append(f"     &theme_pack_{ident}}},")
+        else:
+            lines += ["#ifdef THEME_PACKS_ALL", f"     &theme_pack_{ident}}},", "#else", "     NULL},", "#endif"]
+    lines += ["};", f"const size_t theme_catalog_count = {len(all_keys)};", ""]
+    open(os.path.join(OUT, "theme_catalog.c"), "w").write("\n".join(lines))
+    srcs = " ".join(["theme_catalog.c"] + [f"pack_{k}.c" for k in all_keys if k in built_in])
+    cmake = ("# The theme catalogue and the packs built into the firmware. Written by\n"
              "# tools/themes/build_pack.py from themes/themes.json; do not edit.\n"
              f"idf_component_register(\n  SRCS {srcs}\n  INCLUDE_DIRS \".\")\n")
     open(os.path.join(OUT, "CMakeLists.txt"), "w").write(cmake)
@@ -425,29 +456,29 @@ def write_index(keys):
 
 def main():
     args = sys.argv[1:]
-    out_dir = None
-    if "--out" in args:
-        i = args.index("--out")
-        out_dir = args[i + 1]
-        del args[i:i + 2]
-    if any(a.startswith("-") for a in args):
-        sys.exit(__doc__)
-    built_in = json.load(open(os.path.join(THEMES, "themes.json")))["builtIn"]
-    keys = args or built_in
+    listing = json.load(open(os.path.join(THEMES, "themes.json")))
+    all_keys, built_in = listing["themes"], listing["builtIn"]
+    if not all_keys or all_keys[0] not in built_in or any(k not in all_keys for k in built_in):
+        sys.exit("error: in themes.json, the first theme (the default) must be in builtIn, "
+                 "and builtIn may only name themes in the list")
+    if args[:1] == ["--export"] and len(args) == 2:
+        os.makedirs(args[1], exist_ok=True)
+        for key in all_keys:
+            open(os.path.join(args[1], f"{key}.theme"), "wb").write(read_c(key))
+        print(f"wrote {len(all_keys)} packs to {args[1]}/")
+        return
+    if any(a.startswith("-") for a in args) or any(a not in all_keys for a in args):
+        sys.exit(__doc__ + "\nThemes: " + ", ".join(all_keys))
     os.makedirs(OUT, exist_ok=True)
     try:
-        for key in keys:
+        for key in args or all_keys:
             print(f"{key}:")
             data = build(key)
-            if key in built_in:
-                open(os.path.join(OUT, f"pack_{key}.c"), "w").write(c_array(key, data))
-            if out_dir:
-                os.makedirs(out_dir, exist_ok=True)
-                open(os.path.join(out_dir, f"{key}.theme"), "wb").write(data)
+            open(os.path.join(OUT, f"pack_{key}.c"), "w").write(c_array(key, data))
             print(f"  {len(data):,} bytes")
     except (BuildError, KeyError) as e:
         sys.exit(f"error: {e if isinstance(e, BuildError) else 'theme.json is missing ' + str(e)}")
-    write_index(built_in)
+    write_catalogue(all_keys, built_in)
 
 
 if __name__ == "__main__":

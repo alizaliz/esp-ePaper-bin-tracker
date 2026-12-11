@@ -1,5 +1,5 @@
-// Tests for src/ui/theme_pack.cpp, run on a computer by tests/run.sh: every
-// built-in pack loads, and damaged or hostile packs are refused without
+// Tests for src/ui/theme_pack.cpp, run on a computer by tests/run.sh with
+// every pack compiled in (THEME_PACKS_ALL): every pack loads, and damaged or hostile packs are refused without
 // reading outside the pack. Built with AddressSanitizer, so an out-of-bounds
 // read in the loader fails the run.
 
@@ -57,17 +57,19 @@ struct Copy {
 uint32_t u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
 
 void testBuiltIn() {
-  CHECK(theme_pack_count >= 1);
-  for (size_t i = 0; i < theme_pack_count; ++i) {
+  CHECK(theme_catalog_count >= 1 && theme_catalog[0].builtIn);
+  for (size_t i = 0; i < theme_catalog_count; ++i) {
+    const theme_pack_t& pack = *theme_catalog[i].pack;
+    CHECK(pack.size == theme_catalog[i].size);
     std::string error;
-    auto loaded = theme_pack::load(theme_packs[i]->data, theme_packs[i]->size, error);
+    auto loaded = theme_pack::load(pack.data, pack.size, error);
     if (!loaded) printf("built-in pack %zu: %s\n", i, error.c_str());
     CHECK(loaded != nullptr);
     if (!loaded) continue;
     const Theme& t = loaded->theme();
     theme_pack::Info info;
-    CHECK(theme_pack::readInfo(theme_packs[i]->data, theme_packs[i]->size, info));
-    CHECK(strcmp(info.key, t.key) == 0);
+    CHECK(theme_pack::readInfo(pack.data, pack.size, info));
+    CHECK(strcmp(info.key, t.key) == 0 && strcmp(info.key, theme_catalog[i].key) == 0);
     CHECK(t.ordinaryCount >= 1 && t.tonightCount >= 1 && t.todayCount >= 1);
     CHECK(t.bubble->header.w == 184 && t.bubble->header.h == 108);
     CHECK(t.dayFont != nullptr && t.smallFont != nullptr);
@@ -77,7 +79,7 @@ void testBuiltIn() {
 }
 
 void testDamage() {
-  const theme_pack_t& pack = *theme_packs[0];
+  const theme_pack_t& pack = *theme_catalog[0].pack;
   {
     Copy c(pack);
     c.bytes()[c.size / 2] ^= 0x40;  // without resealing: the checksum catches it
@@ -114,8 +116,8 @@ void testDamage() {
 void testFuzz() {
   std::mt19937 random(1234);
   int loaded = 0;
-  for (size_t p = 0; p < theme_pack_count; ++p) {
-    const theme_pack_t& pack = *theme_packs[p];
+  for (size_t p = 0; p < theme_catalog_count; ++p) {
+    const theme_pack_t& pack = *theme_catalog[p].pack;
     const uint32_t count = pack.data[6] | pack.data[7] << 8;
     for (int round = 0; round < 3000; ++round) {
       Copy c(pack);
@@ -142,7 +144,7 @@ void testFuzz() {
       loaded += c.load() != nullptr;
     }
   }
-  printf("fuzz: %d of %zu changed packs still loaded\n", loaded, theme_pack_count * 3000);
+  printf("fuzz: %d of %zu changed packs still loaded\n", loaded, theme_catalog_count * 3000);
 }
 
 }  // namespace

@@ -16,6 +16,10 @@ namespace ota {
 // development build.
 const char* currentVersion();
 
+// Whether this firmware is a release ("v1.2.3") rather than a development
+// build, so its release's files can be downloaded.
+bool isRelease();
+
 // True if this is the first run of newly installed firmware that hasn't been
 // confirmed yet.
 bool isPendingVerify();

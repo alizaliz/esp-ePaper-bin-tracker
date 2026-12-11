@@ -32,6 +32,7 @@
 #include "shtc3.h"
 #include "stats.h"
 #include "storage.h"
+#include "theme_store.h"
 #include "weather_client.h"
 
 // Auckland local time, including daylight saving.
@@ -714,6 +715,27 @@ static void maybe_update_firmware(int battery_pct) {
 
 // Reads the sensor, goes online for the clock, weather and schedule, and
 // redraws the screen.
+// The chosen theme is downloaded the first time it's needed (see
+// theme_store.h). If that fails, the default theme is drawn and the download
+// isn't tried again for a while, unless a different theme is chosen.
+RTC_DATA_ATTR static time_t theme_retry_at = 0;
+RTC_DATA_ATTR static char theme_retry_key[16] = "";
+static const int THEME_RETRY_S = 6 * 60 * 60;
+
+static void maybe_download_theme() {
+  const char* key = settings::get().theme;
+  const time_t now = time(nullptr);
+  if (strcmp(theme_retry_key, key) == 0 && theme_retry_at > now) return;
+  if (theme_store::ensure(key) == ESP_OK) {
+    theme_retry_at = 0;
+    theme_retry_key[0] = '\0';
+  } else {
+    theme_retry_at = now + THEME_RETRY_S;
+    strlcpy(theme_retry_key, key, sizeof(theme_retry_key));
+    printf("Drawing the default theme; trying the download again in %d hours\n", THEME_RETRY_S / 3600);
+  }
+}
+
 static void full_refresh(int battery_pct) {
   // Time each phase for the log, to see where a wake's time (and battery)
   // goes.
@@ -724,7 +746,7 @@ static void full_refresh(int battery_pct) {
     mark = now;
     return ms;
   };
-  int wifi_ms = 0, clock_ms = 0, weather_ms = 0, schedule_ms = 0, update_ms = 0;
+  int wifi_ms = 0, clock_ms = 0, weather_ms = 0, schedule_ms = 0, update_ms = 0, theme_ms = 0;
   // Set when the schedule wasn't fetched on purpose (already fetched today, or
   // the Council site is refusing requests), so there's nothing to retry.
   bool no_retry = false;
@@ -814,6 +836,9 @@ static void full_refresh(int battery_pct) {
     } else if (last_schedule.valid) {
       printf("Using the last fetched schedule\n");
     }
+    lap();
+    maybe_download_theme();
+    theme_ms = lap();
     network::disconnect();
   } else {
     printf("Offline; using the last fetched schedule if there is one\n");
@@ -831,8 +856,8 @@ static void full_refresh(int battery_pct) {
   lap();
   refresh_display(online, forecast, sensor);
   const int display_ms = lap();
-  printf("Timing (ms): Wi-Fi %d, clock %d, weather %d, schedule %d, update check %d, display %d\n",
-         wifi_ms, clock_ms, weather_ms, schedule_ms, update_ms, display_ms);
+  printf("Timing (ms): Wi-Fi %d, clock %d, weather %d, schedule %d, update check %d, theme %d, display %d\n",
+         wifi_ms, clock_ms, weather_ms, schedule_ms, update_ms, theme_ms, display_ms);
 
   if (!fetched && ota::isPendingVerify()) {
     printf("New firmware %s couldn't fetch the schedule; the previous version will be "
@@ -898,6 +923,7 @@ extern "C" void app_main(void) {
     printf("Flash storage init failed\n");
   }
   settings::load();
+  theme_store::init();
   config_service::start();
   // RTC memory is cleared by power loss and reflashing; fall back to the
   // copies in flash.

@@ -10,7 +10,8 @@ OUT="tools/preview/out"
 [ -d "$LVGL" ] || { echo "LVGL not found; run 'pio run' first" >&2; exit 1; }
 mkdir -p "$BUILD/lvgl" "$OUT"
 
-CFLAGS=(-O2 -DLV_CONF_INCLUDE_SIMPLE -Itools/preview -I"$LVGL" -Isrc -w)
+# THEME_PACKS_ALL compiles in every theme pack, not just the firmware's built-in ones.
+CFLAGS=(-O2 -DTHEME_PACKS_ALL -DLV_CONF_INCLUDE_SIMPLE -Itools/preview -I"$LVGL" -Isrc -w)
 for dir in components/*/; do CFLAGS+=(-I"${dir%/}"); done
 
 # LVGL is compiled once and reused, until lv_conf.h changes.

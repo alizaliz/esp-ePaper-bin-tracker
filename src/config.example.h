@@ -57,6 +57,12 @@
 // on the config page; change it here if you publish your own fork.
 #define UPDATE_REPOSITORY "alizaliz/esp-ePaper-bin-tracker"
 
+// For testing theme downloads before a release: where to fetch <key>.theme
+// from instead of the release, e.g. a computer on the same network running
+// `python3 -m http.server` in a folder made by
+// `tools/themes/build_pack.py --export`. Leave it out normally.
+// #define THEME_DOWNLOAD_URL "http://192.168.1.10:8000/"
+
 // The config page, shown as a QR code on the setup screen until the board has
 // Wi-Fi and an address. Change it if you publish your own fork.
 #define SETTINGS_PAGE_URL "https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"

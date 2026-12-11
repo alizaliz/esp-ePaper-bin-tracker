@@ -149,7 +149,7 @@ A board built with your own `src/config.h` saves those values on its first boot,
 <details>
 <summary><b>Themes</b></summary>
 
-Choose a theme on the settings page, under **Look**. [docs/themes.md](docs/themes.md) describes each one and how to add another.
+Choose a theme on the settings page, under **Look**. Doodle is built in; the board downloads any other from its firmware's release the next time it's online (about 40KB). [docs/themes.md](docs/themes.md) describes each one and how to add another.
 
 To redraw a theme with an artist, see the [brief for artists](docs/themes.md#brief-for-artists): sizes, positions, colours, fonts, limits and the export and import workflow. There's a [sheet for each theme](docs/themes.md#theme-sheets) showing all its screens, images and fonts.
 
@@ -376,6 +376,7 @@ Releases include `-xiao` files, and a XIAO only installs those.
 | `src/settings.*`, `src/config_service.*` | Settings, and the settings page's USB channel |
 | `src/storage.*`, `src/stats.*` | Values saved in flash, and the battery log |
 | `src/ota_updater.*` | Firmware updates with rollback |
+| `src/theme_store.*` | Downloads chosen themes from the release into the `themes` flash partition |
 | `src/ui/`, `src/display_manager.*`, `src/epd_ssd1681.*` | Screen layout (plain LVGL) and themes, black and white conversion, and the e-paper driver |
 | `src/shtc3.*`, `src/battery.*` | Onboard sensor and battery reading |
 | `src/board_pins.h`, `src/board_power.*`, `src/Kconfig.projbuild` | Each board's pins and power control; the board is a Kconfig choice |

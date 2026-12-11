@@ -10,6 +10,18 @@ The firmware uses a pack **in place**. Images and font tables are read straight 
 
 All numbers are little-endian. Offsets are from the start of the pack.
 
+## Built-in and downloaded packs
+
+`themes/themes.json` lists every theme, and which are `builtIn`. The first theme is the default and must be built in. `build_pack.py` writes every pack to `components/theme_packs/pack_<key>.c`, plus `theme_catalog.c`, which lists every theme's key, name, size and SHA-256. The firmware compiles in the catalogue and the built-in packs only; the preview and tests define `THEME_PACKS_ALL` to compile in every pack.
+
+Each release publishes every pack as `<key>.theme` (`build_pack.py --export`). When a theme that isn't built in is chosen, the board downloads it from its own release during the next refresh with Wi-Fi (`src/theme_store.cpp`):
+
+- **Where:** `https://github.com/<repo>/releases/download/<version>/<key>.theme`. Development builds use the latest release's instead, and `THEME_DOWNLOAD_URL` in `src/config.h` points them anywhere for testing.
+- **Checked:** the download must match the size and SHA-256 in the firmware's catalogue, so a board only draws packs released with its own firmware. After a firmware update that changes a pack, the stored copy no longer matches and is downloaded again.
+- **Stored:** in the `themes` flash partition, one pack at a time; choosing another replaces it. The partition is 184KB on the XIAO (the end of its 4MB flash) and 1MB on the Waveshare board. Boards set up before it existed don't have it in their partition table, which an update can't change, so the firmware registers it at the same place at boot: unused flash on those boards.
+- **Used in place:** the partition is mapped into memory and the theme drawn straight from it.
+- **Until then:** the board draws the default theme. A failed download is retried after 6 hours, or straight away if a different theme is chosen.
+
 ## Header (16 bytes)
 
 | Offset | Type | Field |

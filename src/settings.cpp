@@ -327,6 +327,8 @@ cJSON* toJson(const Settings& s) {
     cJSON* theme = cJSON_CreateObject();
     cJSON_AddStringToObject(theme, "key", themes::key(i));
     cJSON_AddStringToObject(theme, "name", themes::name(i));
+    // Others are downloaded when chosen (src/theme_store.h).
+    cJSON_AddBoolToObject(theme, "builtIn", themes::isBuiltIn(i));
     cJSON_AddItemToArray(list, theme);
   }
   return json;

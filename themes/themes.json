@@ -1,10 +1,4 @@
 {
-  "builtIn": [
-    "doodle",
-    "cyber",
-    "formal",
-    "kawaii",
-    "manga",
-    "arcade"
-  ]
+  "themes": ["doodle", "cyber", "formal", "kawaii", "manga", "arcade"],
+  "builtIn": ["doodle"]
 }
