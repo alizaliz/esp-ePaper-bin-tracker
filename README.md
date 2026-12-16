@@ -99,7 +99,7 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | Latitude and longitude | none | Weather location. Without one, the board shows the indoor temperature (`--°` on the XIAO). |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
-| Theme | Doodle | The look: Doodle, Cyber, Formal, Kawaii pixel, Manga or Arcade ([details](docs/themes.md)) |
+| Theme | Doodle | The look: Doodle or Kawaii pixel ([details](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
 | Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
@@ -153,25 +153,9 @@ Choose a theme on the settings page, under **Look**. Doodle is built in; the boa
 
 To redraw a theme with an artist, see the [brief for artists](docs/themes.md#brief-for-artists): sizes, positions, colours, fonts, limits and the export and import workflow. There's a [sheet for each theme](docs/themes.md#theme-sheets) showing all its screens, images and fonts.
 
-| Cyber: upcoming pickup | Evening before | Pickup day |
-| :---: | :---: | :---: |
-| ![Cyber theme, upcoming pickup](docs/images/screen_cyber_upcoming.png) | ![Cyber theme, TONIGHT](docs/images/screen_cyber_tonight.png) | ![Cyber theme, TODAY](docs/images/screen_cyber_today.png) |
-
-| Formal: upcoming pickup | Evening before | Pickup day |
-| :---: | :---: | :---: |
-| ![Formal theme, upcoming pickup](docs/images/screen_formal_upcoming.png) | ![Formal theme, TONIGHT](docs/images/screen_formal_tonight.png) | ![Formal theme, TODAY](docs/images/screen_formal_today.png) |
-
 | Kawaii pixel: upcoming pickup | Evening before | Pickup day |
 | :---: | :---: | :---: |
 | ![Kawaii pixel theme, upcoming pickup](docs/images/screen_kawaii_upcoming.png) | ![Kawaii pixel theme, TONIGHT](docs/images/screen_kawaii_tonight.png) | ![Kawaii pixel theme, TODAY](docs/images/screen_kawaii_today.png) |
-
-| Manga: upcoming pickup | Evening before | Pickup day |
-| :---: | :---: | :---: |
-| ![Manga theme, upcoming pickup](docs/images/screen_manga_upcoming.png) | ![Manga theme, TONIGHT](docs/images/screen_manga_tonight.png) | ![Manga theme, TODAY](docs/images/screen_manga_today.png) |
-
-| Arcade: upcoming pickup | Evening before | Pickup day |
-| :---: | :---: | :---: |
-| ![Arcade theme, upcoming pickup](docs/images/screen_arcade_upcoming.png) | ![Arcade theme, TONIGHT](docs/images/screen_arcade_tonight.png) | ![Arcade theme, TODAY](docs/images/screen_arcade_today.png) |
 
 </details>
 

@@ -7,11 +7,7 @@ Each theme is a folder in [`themes/`](../themes): a `theme.json` describing it, 
 | Theme | Status | Screen |
 | --- | --- | --- |
 | Doodle | Done | Light |
-| Cyber | Done | Dark |
-| Formal | Done | Light |
 | Kawaii pixel | Done | Light |
-| Manga | Done | Light |
-| Arcade | Done | Dark |
 
 ## What every theme needs
 
@@ -22,7 +18,7 @@ Every theme fills the same slots, defined in [`src/ui/theme.h`](../src/ui/theme.
 | Speech panel | 2 | 184×108 | Outline, and a filled version for TONIGHT and TODAY. The tail points down-left to the mascot. |
 | Bins | 3 | 34×34 | Rubbish, recycling, food scraps |
 | Weather | 8 | 84×70 | Clear, partly cloudy, cloudy, fog, drizzle, rain, snow, thunder. The temperature covers the lower left. |
-| Mascot, ordinary days | 1 or more | 84×84 | Picked at random each day; 8 in every theme but Formal |
+| Mascot, ordinary days | 1 or more | 84×84 | Picked at random each day; 8 in both themes |
 | Mascot, bin night | 1 or more | 84×84 | Shown with TONIGHT |
 | Mascot, collection day | 1 or more | 84×84 | Shown with TODAY |
 | Mascot, worried and sleepy | 2 | 84×84 | Offline or out of date; low battery and the charge screen |
@@ -39,8 +35,8 @@ Each theme also sets the spacing down the speech panel, and whether the intro si
 
 Each sheet shows every screen, image and font in one theme, in that theme's colours, with the file name and slot under each image. They're the starting point for a review.
 
-| [Doodle](images/themes/doodle.svg) | [Cyber](images/themes/cyber.svg) | [Formal](images/themes/formal.svg) | [Kawaii pixel](images/themes/kawaii.svg) | [Manga](images/themes/manga.svg) | [Arcade](images/themes/arcade.svg) |
-| --- | --- | --- | --- | --- | --- |
+| [Doodle](images/themes/doodle.svg) | [Kawaii pixel](images/themes/kawaii.svg) |
+| --- | --- |
 
 To redraw the sheets after a change, run `tools/preview/run.sh`, then `python3 tools/themes/art_pack.py sheet <key> docs/images/themes/<key>.svg` for each theme.
 
@@ -103,7 +99,7 @@ The device shows exactly the pixels in the pack. These guidelines are what makes
 
 **Work on the pixel grid**
 - The best results come from drawing, or at least finishing, each image at 1× size. Art delivered at 2×–8× is averaged down, which keeps proportions but loses thin lines and makes curves uneven. Convert it, then clean up the 1× result by hand and deliver that as final; keep the large version as the source.
-- Pixel art drawn on a grid looks crispest when the grid divides the image size exactly (Kawaii pixel uses 3×, Arcade 4×).
+- Pixel art drawn on a grid looks crispest when the grid divides the image size exactly (Kawaii pixel uses a 3px grid).
 
 **Lines**
 - Use a consistent line weight across the theme: 2px for outlines, 3px for the most important shapes (bins, the panel), and 1px only for small interior details.
@@ -219,7 +215,7 @@ The device draws all text with fonts, so never put words into the images. A them
 
 - **Size:** a downloaded theme must fit the board's theme storage: 184KB on the XIAO. Keep a theme to about **45KB** anyway, so downloads stay quick: 32 images take about 30KB, and 2-bit or 1-bit fonts take about 10–15KB. Each extra mascot face costs about 1KB, and 4-bit fonts cost about twice as much.
 - **Counts:** a mood can have any number of faces (at least one). Add or remove them in the lists in the theme's `theme.json`.
-- **Original work only:** no characters, logos or distinctive looks belonging to someone else. Arcade is in a general 80s arcade style rather than Pac-Man's.
+- **Original work only:** no characters, logos or distinctive looks belonging to someone else.
 
 ### What to deliver
 
@@ -256,13 +252,8 @@ To add or remove faces, edit the lists under `art.mascot` in `theme.json`, then 
 | Theme | Lettering (all SIL Open Font License) | Mascot | Speech panel | Weather, bins and status icons | Voice |
 | --- | --- | --- | --- | --- | --- |
 | **Doodle** | Gochi Hand | Binny, a hand-drawn smiley: 16 faces | Wobbly pen bubble | Pen doodles | "Bins out", "TONIGHT" |
-| **Cyber** | Chakra Petch Bold; Space Mono Bold | A robot with LED-pixel expressions on its visor: 16 faces | Panel with cut corners and the intro as a title on its border | Wireframe, angular | "> NEXT PICKUP", "> CACHED DATA" |
-| **Formal** | IBM Plex Serif Bold; IBM Plex Sans SemiBold | No face: a round seal with a symbol. Calendar on ordinary days, bell on bin night, tick on collection day, warning sign, battery | Ruled box with a double border and the intro as a heading on it | Solid, plain pictograms, like signage | "NEXT COLLECTION", "LAST KNOWN" |
 | **Kawaii pixel** | Pixelify Sans, 1-bit | A little bin with blushing cheeks, drawn on a 3px grid: 16 faces, some with a bow, hearts, a crown or sparkles | Pixel bubble with stepped corners, stitching, a drop shadow and a heart; the intro sits on its border | Chunky pixel art; the weather clouds and sun have tiny faces | "bins out!", "TONIGHT!" |
-| **Manga** | Bangers; Comic Neue Bold | A big-eyed character with spiky hair and manga symbols (sweat drop, blush lines, sparkles, emphasis lines, a sleep bubble): 16 faces | Round balloon; a jagged black shout burst for TONIGHT! and TODAY! | Ink with dot screentone and speed lines | "Bins out!", "TONIGHT!" |
-| **Arcade** | Press Start 2P, 1-bit | An original 16x16 sprite hero in a cap, with power-ups (coin, star, hearts, trophy, crown): 16 sprites | Double-line cabinet frame with a stepped tail; the intro sits on its border | 8-bit sprites | "NEXT STAGE", "CONTINUE?", "GAME OVER" and "INSERT USB-C" on the charge screen |
 
-Arcade is the requested "Pacman" theme. It uses its own sprites in a general 80s arcade style; Pac-Man's characters, maze and look belong to someone else, so they aren't copied. Press Start 2P's "8" has a slanted waist, so it can look a little like an "S".
 
 ## theme.json
 
@@ -345,11 +336,7 @@ Only built-in themes take space in the firmware; the others are downloaded into 
 | Theme | Pack size |
 | --- | --- |
 | Doodle | 52,744 bytes (4-bit fonts) |
-| Cyber | 38,304 bytes |
-| Formal | 28,724 bytes (one seal per mood instead of 16 faces) |
 | Kawaii pixel | 37,604 bytes |
-| Manga | 40,092 bytes |
-| Arcade | 34,168 bytes |
 
 To keep themes small:
 
@@ -363,7 +350,7 @@ To keep themes small:
 ## Adding a theme
 
 1. Make a folder `themes/<key>/` with a `theme.json` (copy another theme's) and an `art/` folder.
-2. Draw its images: with an artist (see [Workflow](#workflow)), or in a script like `tools/themes/make_cyber.py` (SVG line art) or `make_arcade.py` (pixel art), which write PNGs into `themes/<key>/art/`.
+2. Draw its images: with an artist (see [Workflow](#workflow)), or in a script like `tools/doodles/make_doodles.py` (SVG line art) or `tools/themes/make_kawaii.py` (pixel art), which write PNGs into `themes/<key>/art/`.
 3. Add its key to the end of `themes` in `themes/themes.json`, then run `python3 tools/themes/build_pack.py <key>`. Boards download it from the next release; add it to `builtIn` only if it must work without a download.
 4. Run `tools/preview/run.sh`; the theme's screens appear in `tools/preview/out/themes/<key>/`. Check that nothing touches the panel's edges, then tune `layout.spacing` (and `layout.screen`, for a layout of its own) and check the size of the XIAO build.
 5. Make its sheet with `tools/themes/art_pack.py sheet`, and add it to [Theme sheets](#theme-sheets).

@@ -1,4 +1,1 @@
-{
-  "themes": ["doodle", "cyber", "formal", "kawaii", "manga", "arcade"],
-  "builtIn": ["doodle"]
-}
+{"themes": ["doodle", "kawaii"], "builtIn": ["doodle"]}

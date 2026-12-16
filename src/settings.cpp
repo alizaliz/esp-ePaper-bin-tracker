@@ -52,6 +52,8 @@ struct SettingsV3 {
   int theme;
 };
 // The v3 theme positions. Never change this list.
+// Some of these themes have since been removed; their keys fall back to
+// the default theme when loaded.
 const char* const V3_THEMES[] = {"doodle", "cyber", "formal", "kawaii", "manga", "arcade"};
 
 // Layout saved by firmware before themes were added.

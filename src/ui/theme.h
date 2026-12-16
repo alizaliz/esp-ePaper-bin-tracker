@@ -11,7 +11,7 @@
 // the pack's data rather than copying it. The table of what each theme needs
 // is in docs/themes.md.
 struct Theme {
-  const char* key;   // saved in settings and sent to the config page, e.g. "cyber"
+  const char* key;   // saved in settings and sent to the config page, e.g. "kawaii"
   const char* name;  // shown on the config page
 
   // Dark themes draw light ink on a black screen. Images are recoloured to
