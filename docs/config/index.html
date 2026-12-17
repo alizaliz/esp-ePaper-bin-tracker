@@ -38,6 +38,9 @@
   label { display: block; font-weight: 600; margin: 12px 0 4px; }
   label:first-of-type { margin-top: 0; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  #wakeHelp summary { cursor: pointer; font-weight: 600; }
+  #wakeHelp ol { margin: 8px 0 0; padding-left: 20px; }
+  #wakeHelp li { margin: 4px 0; }
   input[type=text], input[type=password], input[type=number], select {
     width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
     background: var(--input); color: var(--text); font: inherit;
@@ -149,6 +152,17 @@
       <button class="primary" id="connect">Connect</button>
     </div>
   </div>
+
+  <details class="card" id="wakeHelp">
+    <summary>Can't find the bin tracker in the list?</summary>
+    <p class="hint">It's probably asleep. The bin tracker sleeps between refreshes to save its battery, and its USB connection is off while it sleeps.</p>
+    <ol>
+      <li>Keep it plugged into this computer.</li>
+      <li>Press its reset button to wake it: <b>R</b> on the XIAO board (the tiny button beside the USB-C socket), or <b>PWR</b> on the Waveshare board. Don't hold <b>B</b> or <b>BOOT</b>, which starts it in download mode instead.</li>
+      <li>Wait about 5 seconds, then click <b>Connect</b> and choose <b>USB JTAG/serial debug unit</b>. It stays awake while it's connected to a computer.</li>
+    </ol>
+    <p class="hint">Still not there? Try another USB-C cable (some only carry power), plug it straight into the computer rather than a hub, and close any other program using the port. As a last resort, disconnect the battery and plug it in again.</p>
+  </details>
 
   <div id="message"></div>
 
@@ -584,14 +598,20 @@ function updateBatterySlider() {
 $("lowBatteryPercent").addEventListener("input", updateBatterySlider);
 updateBatterySlider();
 
+// Themes that were removed after v1.5.0. Boards on older firmware still
+// offer them, but they'd switch back to Doodle after the next update, so
+// they're only shown while one is the board's current theme.
+const RETIRED_THEMES = ["cyber", "formal", "manga", "arcade"];
+
 // Firmware without themes sends no list, so the choice stays hidden.
-function showThemes(themes, current) {
+function showThemes(all, current) {
   const select = $("theme");
   select.replaceChildren();
+  const themes = all?.filter((t) => !RETIRED_THEMES.includes(t.key) || t.key === current);
   for (const t of themes ?? []) {
     const option = document.createElement("option");
     option.value = t.key;
-    option.textContent = t.name;
+    option.textContent = RETIRED_THEMES.includes(t.key) ? `${t.name} (being removed)` : t.name;
     select.append(option);
   }
   select.value = current ?? "";
@@ -634,7 +654,8 @@ $("connect").addEventListener("click", async () => {
     wantConnection = true;
     await openPort(p);
   } catch (e) {
-    if (e.name !== "NotFoundError") showMessage(`Couldn't connect: ${e.message}`, "error");
+    if (e.name === "NotFoundError") $("wakeHelp").open = true;  // nothing chosen: often because it's asleep
+    else showMessage(`Couldn't connect: ${e.message}`, "error");
   }
 });
 
@@ -659,7 +680,7 @@ $("form").addEventListener("submit", async (e) => {
   await request({ cmd: "restart" }, 2000);
   showMessage(await waitForRestart()
     ? "Saved. The bin tracker has restarted with the new settings."
-    : "Saved, but the bin tracker hasn't answered since restarting. Unplug it, plug it back in and reconnect.",
+    : "Saved, but the bin tracker hasn't answered since restarting. Press its reset button (R on the XIAO, PWR on the Waveshare board) and reconnect.",
     port ? "ok" : "error");
 });
 
@@ -711,8 +732,8 @@ function handleEvent(event) {
       setUpdateStatus(`Restarting into ${installedVersion || "the new version"}. Reconnecting automatically...`);
       waitForRestart().then((answered) => {
         if (!answered && updating && port) {
-          setUpdateStatus("The bin tracker hasn't answered since restarting. Unplug it and plug it back in, "
-            + "then click Connect.", "error");
+          setUpdateStatus("The bin tracker hasn't answered since restarting. Press its reset button (R on the "
+            + "XIAO, PWR on the Waveshare board), then click Connect.", "error");
           finishUpdate();
         }
       });
@@ -720,8 +741,8 @@ function handleEvent(event) {
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         if (!port) {
-          setUpdateStatus("The bin tracker hasn't reconnected. Unplug it and plug it back in, "
-            + "then click Connect.", "error");
+          setUpdateStatus("The bin tracker hasn't reconnected. Press its reset button (R on the XIAO, PWR on "
+            + "the Waveshare board), then click Connect.", "error");
           finishUpdate();
         }
       }, 60000);

@@ -117,7 +117,7 @@ A board built with your own `src/config.h` saves those values on its first boot,
 
 | Problem | Fix |
 | --- | --- |
-| Upload or settings page can't find the board | It's asleep, so its USB is off. Press **PWR**. Failing that, disconnect the battery and hold **BOOT** while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
+| Upload or settings page can't find the board | It's asleep, so its USB is off. With it plugged in, press its reset button: **R** on the XIAO, **PWR** on the Waveshare board. Failing that, disconnect the battery and hold **BOOT** (**B** on the XIAO) while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
 | `Failed to resolve component 'lvgl__lvgl'` | A one-off on the first build after a clean. Build again. |
 | Just a QR code | The board has no Wi-Fi network or address. Connect it to a computer and open the settings page (the QR code links to it). |
 | `no Wi-Fi network set` | Set up Wi-Fi on the settings page. |
