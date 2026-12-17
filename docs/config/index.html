@@ -158,10 +158,10 @@
     <p class="hint">It's probably asleep. The bin tracker sleeps between refreshes to save its battery, and its USB connection is off while it sleeps.</p>
     <ol>
       <li>Keep it plugged into this computer.</li>
-      <li>Press its reset button to wake it: <b>R</b> on the XIAO board (the tiny button beside the USB-C socket), or <b>PWR</b> on the Waveshare board. Don't hold <b>B</b> or <b>BOOT</b>, which starts it in download mode instead.</li>
+      <li>Press the bin tracker's button once to wake it.</li>
       <li>Wait about 5 seconds, then click <b>Connect</b> and choose <b>USB JTAG/serial debug unit</b>. It stays awake while it's connected to a computer.</li>
     </ol>
-    <p class="hint">Still not there? Try another USB-C cable (some only carry power), plug it straight into the computer rather than a hub, and close any other program using the port. As a last resort, disconnect the battery and plug it in again.</p>
+    <p class="hint">Still not there? Try another USB-C cable (some only carry power), plug it straight into the computer rather than a hub, and close any other program using the port. Then unplug it, plug it back in and press the button again.</p>
   </details>
 
   <div id="message"></div>
@@ -198,7 +198,7 @@
         </div>
 
         <h3>Weather</h3>
-        <label class="check"><input type="checkbox" id="useOnlineWeather"> Show the midday weather forecast (otherwise the board's indoor temperature)</label>
+        <label class="check"><input type="checkbox" id="useOnlineWeather"> Show the midday weather forecast</label>
         <div class="row">
           <div>
             <label for="latitude">Latitude</label>
@@ -262,9 +262,7 @@
           <label class="check"><input type="checkbox" id="displayFlip"> USB-C end of the board at the top</label>
           <label class="check"><input type="checkbox" id="displayDithering"> Dither greyscale images (shading instead of a hard threshold)</label>
 
-          <h3>Sensor and power</h3>
-          <label for="temperatureOffsetC">Indoor sensor temperature correction (°C)</label>
-          <input type="number" id="temperatureOffsetC" step="0.1" min="-20" max="20">
+          <h3>Power</h3>
           <label for="refreshIntervalHours">Fallback refresh interval (hours)</label>
           <input type="number" id="refreshIntervalHours" min="1" max="168" step="1">
           <div class="hint">Only used until the clock has been set over Wi-Fi.</div>
@@ -314,7 +312,7 @@ const ESPRESSIF_USB_VENDOR = 0x303a;
 
 const $ = (id) => document.getElementById(id);
 const BOOL_FIELDS = ["useOnlineWeather", "displayFlip", "displayDithering", "stayAwakeOnUsb", "autoUpdate"];
-const NUMBER_FIELDS = ["latitude", "longitude", "lowBatteryPercent", "temperatureOffsetC", "refreshIntervalHours"];
+const NUMBER_FIELDS = ["latitude", "longitude", "lowBatteryPercent", "refreshIntervalHours"];
 const TEXT_FIELDS = ["wifiSsid", "councilAddressId"];
 
 let port = null;
@@ -591,7 +589,7 @@ function updateBatterySlider() {
   slider.style.setProperty("--pct", `${((value - min) / (max - min)) * 100}%`);
   $("lowBatteryValue").textContent = `${value}%`;
   const tip = `The screen shows a low battery icon below ${value}%, until it's back above ${value + 5}%. `
-    + "At about 5% the board shows a charge screen and switches off to protect the battery.";
+    + "At about 5% the board shows a charge screen and stops refreshing until it's charged.";
   $("lowBatteryTip").dataset.tip = tip;
   $("lowBatteryTip").setAttribute("aria-label", tip);
 }
@@ -680,7 +678,7 @@ $("form").addEventListener("submit", async (e) => {
   await request({ cmd: "restart" }, 2000);
   showMessage(await waitForRestart()
     ? "Saved. The bin tracker has restarted with the new settings."
-    : "Saved, but the bin tracker hasn't answered since restarting. Press its reset button (R on the XIAO, PWR on the Waveshare board) and reconnect.",
+    : "Saved, but the bin tracker hasn't answered since restarting. Press its button to wake it, then reconnect.",
     port ? "ok" : "error");
 });
 
@@ -732,8 +730,8 @@ function handleEvent(event) {
       setUpdateStatus(`Restarting into ${installedVersion || "the new version"}. Reconnecting automatically...`);
       waitForRestart().then((answered) => {
         if (!answered && updating && port) {
-          setUpdateStatus("The bin tracker hasn't answered since restarting. Press its reset button (R on the "
-            + "XIAO, PWR on the Waveshare board), then click Connect.", "error");
+          setUpdateStatus("The bin tracker hasn't answered since restarting. Press its button to wake it, "
+            + "then click Connect.", "error");
           finishUpdate();
         }
       });
@@ -741,8 +739,8 @@ function handleEvent(event) {
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         if (!port) {
-          setUpdateStatus("The bin tracker hasn't reconnected. Press its reset button (R on the XIAO, PWR on "
-            + "the Waveshare board), then click Connect.", "error");
+          setUpdateStatus("The bin tracker hasn't reconnected. Press its button to wake it, "
+            + "then click Connect.", "error");
           finishUpdate();
         }
       }, 60000);

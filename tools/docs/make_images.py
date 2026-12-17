@@ -18,6 +18,9 @@ from pathlib import Path
 PREVIEW = Path("tools/preview/out")
 OUT = Path("docs/images")
 PREVIEWS = ["upcoming", "tonight", "today", "stale", "low_battery", "offline", "charge", "setup"]
+# Some screens come from a different preview: offline, the XIAO shows the
+# last forecast it fetched (it has no indoor sensor).
+SOURCES = {"offline": "offline_forecast"}
 # Other themes' screens, from tools/preview/out/themes/<key>/
 THEME_PREVIEWS = {"kawaii": ["upcoming", "tonight", "today"]}
 
@@ -88,13 +91,13 @@ def build_diagram():
     parts.append(f'<text x="{SCREEN_X + 200}" y="{top - 38}" text-anchor="middle" class="h">'
                  f'When something needs attention</text>')
     parts.append(bezel(SCREEN_X, top, 400, strip_h * SCALE))
-    parts.append(cropped("offline", SCREEN_X, top, strip_top, strip_h))
+    parts.append(cropped("offline_forecast", SCREEN_X, top, strip_top, strip_h))
     shift = top - strip_top * SCALE  # maps screen rows in the strip to diagram y
     parts.append(left_callout(at(12, 152, shift), "Worried Binny", "offline or out of date"))
     parts.append(right_callout(at(113, 180, shift), "Status icons",
                                "offline, low battery, out of date"))
-    parts.append(right_callout(at(172, 132, shift), "Indoor temperature",
-                               "when there's no forecast"))
+    parts.append(right_callout(at(172, 132, shift), "Last forecast",
+                               "kept while offline"))
     parts.append(f'<text x="{SCREEN_X + 200}" y="{top + strip_h * SCALE + 46}" text-anchor="middle" class="s">'
                  f'Icons appear only when needed. The bubble says "Last known" when the dates may be old.</text>')
 
@@ -181,7 +184,7 @@ def main():
     for old in OUT.glob("screen_*.png"):
         old.unlink()
     for name in PREVIEWS:
-        shutil.copy(PREVIEW / f"{name}.png", OUT / f"screen_{name}.png")
+        shutil.copy(PREVIEW / f"{SOURCES.get(name, name)}.png", OUT / f"screen_{name}.png")
     for theme, names in THEME_PREVIEWS.items():
         for name in names:
             shutil.copy(PREVIEW / "themes" / theme / f"{name}.png", OUT / f"screen_{theme}_{name}.png")

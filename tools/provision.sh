@@ -5,6 +5,8 @@
 #
 #   tools/provision.sh <xiao|waveshare> [git ref]
 #
+# waveshare is the deprecated prototyping board.
+#
 # Builds the ref (default: the latest release tag) in a temporary worktree,
 # which has no src/config.h, so the firmware matches what CI publishes. Then
 # erases the whole flash (saved settings, schedule and battery log) and
@@ -15,7 +17,7 @@ set -euo pipefail
 case "${1:-}" in
   xiao) ENV=xiao-esp32c6 ;;
   waveshare) ENV=esp32-c6-devkitc-1 ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 REF="${2:-$(git describe --tags --abbrev=0)}"
 UPLOAD_PORT=()
@@ -43,7 +45,7 @@ run() {
   local log="$WORK/pio.log"
   if ! pio run -e "$ENV" -t "$1" ${UPLOAD_PORT[@]+"${UPLOAD_PORT[@]}"} >"$log" 2>&1; then
     cat "$log" >&2
-    echo "$1 failed. If the board is asleep, press its button (PWR on the Waveshare) and try again." >&2
+    echo "$1 failed. If the board is asleep, press its button and try again." >&2
     exit 1
   fi
 }

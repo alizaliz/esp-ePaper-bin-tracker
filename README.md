@@ -16,7 +16,7 @@ A battery-powered e-paper display for Auckland Council rubbish, recycling and fo
 - **Looks after its battery**: warns on screen, then switches off behind a "charge me" screen
 - **Updates itself** from this project's releases
 
-Runs on the [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.com/esp32-c6-epaper-1.54.htm). A longer-lasting [version 2](#version-2-hardware) built from a Seeed XIAO ESP32C6 is in progress.
+Built from a Seeed XIAO ESP32C6, a 1.54" e-paper module, a small LiPo and a button, in a case ([hardware](#hardware)).
 
 <a id="contents"></a>
 
@@ -29,8 +29,8 @@ Runs on the [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.com/e
 | [Everyday use](#everyday-use) | Daily routine, buttons, when things go wrong |
 | [Battery and power](#battery-and-power) | Cutoff, measured battery life |
 | [How it works](#how-it-works) | Firmware updates, data sources |
-| [Version 2 hardware](#version-2-hardware) | XIAO ESP32C6 parts, wiring and build |
-| [Development](#development) | Layout, tests, releases, images, fonts |
+| [Hardware](#hardware) | Parts, wiring and build |
+| [Development](#development) | Layout, tests, releases, images, fonts, the prototyping board |
 | [Licences](#licences) | |
 
 <a id="quick-start"></a>
@@ -38,7 +38,7 @@ Runs on the [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.com/e
 ## Quick start
 
 > [!NOTE]
-> **You need:** the Waveshare board, a USB-C data cable, Python 3.10+, and Chrome, Edge or Firefox 151+ for the settings page. A 3.7V LiPo with an MX1.25 plug is optional; it charges over USB-C.
+> **You need:** the bin tracker ([hardware](#hardware)), a USB-C data cable, Python 3.10+, and Chrome, Edge or Firefox 151+ for the settings page. The battery charges over USB-C.
 
 **1. Flash the firmware**
 
@@ -54,7 +54,7 @@ pio run -t upload      # the first build takes a few minutes
 - **Location:** **Use this computer's location** sets the weather location and shows your nearest address
 - **Assessment number:** find your address on the [Council's collection day page](https://www.aucklandcouncil.govt.nz/en/rubbish-recycling/rubbish-recycling-collections/rubbish-recycling-collection-days.html); it's the number at the end of the results page's address
 
-The location is optional; without it, the board shows the indoor temperature instead of the forecast (`--°` on the XIAO, which has no sensor). Then click **Save and restart**.
+The location is optional; without it, the screen shows `--°` where the forecast would be. Then click **Save and restart**.
 
 Until it has Wi-Fi and an address, the board shows a full-screen QR code that opens the settings page. To start again from there, use **Advanced → Reset to defaults** on the settings page, which asks for confirmation first.
 
@@ -69,7 +69,7 @@ Computer connected over USB: staying awake for flashing, logs and the config pag
 <details>
 <summary><b>Flash a release instead (no build tools)</b></summary>
 
-Download `bin-tracker-<version>-full.bin` from the [latest release](https://github.com/alizaliz/esp-ePaper-bin-tracker/releases/latest), open [Espressif's web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge, connect, add the file at address `0x0` and click **Program**. This erases the board, including saved settings.
+Download `bin-tracker-<version>-xiao-full.bin` from the [latest release](https://github.com/alizaliz/esp-ePaper-bin-tracker/releases/latest), open [Espressif's web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge, connect, add the file at address `0x0` and click **Program**. This erases the board, including saved settings.
 
 </details>
 
@@ -79,7 +79,7 @@ Download `bin-tracker-<version>-full.bin` from the [latest release](https://gith
 For a new board, or one being passed on:
 
 ```sh
-tools/provision.sh xiao        # or: tools/provision.sh waveshare
+tools/provision.sh xiao
 ```
 
 This builds the latest release in a temporary copy of the repo, without `src/config.h`, so it matches the published firmware: no Wi-Fi, address or location. It then erases the whole flash (settings, saved schedule and battery log) and uploads. The board starts on the setup screen. Add a git ref to build a different version (`tools/provision.sh xiao v1.5.0`), and set `PORT` to choose the serial port.
@@ -95,14 +95,13 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | --- | --- | --- |
 | Wi-Fi network and password | — | 2.4GHz only. The password is never shown back. |
 | Assessment number | — | Your address on the Council website |
-| Midday forecast | on | Off shows the onboard sensor's indoor temperature instead |
-| Latitude and longitude | none | Weather location. Without one, the board shows the indoor temperature (`--°` on the XIAO). |
+| Midday forecast | on | Off leaves `--°` where the forecast would be |
+| Latitude and longitude | none | Weather location. Without one, the screen shows `--°`. |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
 | Low battery warning | 10% | Shows the low battery icon below this (10–50%) |
 | Theme | Doodle | The look: Doodle or Kawaii pixel ([details](docs/themes.md)) |
 | USB-C end at the top | on | Rotates the screen 180° |
 | Dither greyscale images | off | Best left off: it only makes text grainier |
-| Indoor sensor correction | 0°C | Added to the onboard sensor's reading |
 | Fallback refresh interval | 24 hours | Only used until the clock has been set |
 | Stay awake on USB | on | Stays awake while a computer is connected |
 | Automatic updates | on | Installs new releases overnight |
@@ -117,14 +116,14 @@ A board built with your own `src/config.h` saves those values on its first boot,
 
 | Problem | Fix |
 | --- | --- |
-| Upload or settings page can't find the board | It's asleep, so its USB is off. With it plugged in, press its reset button: **R** on the XIAO, **PWR** on the Waveshare board. Failing that, disconnect the battery and hold **BOOT** (**B** on the XIAO) while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
+| Upload or settings page can't find the board | It's asleep, so its USB is off. With it plugged in, press its button. Failing that, with the case open, disconnect the battery and hold the XIAO's **B** button while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
 | `Failed to resolve component 'lvgl__lvgl'` | A one-off on the first build after a clean. Build again. |
 | Just a QR code | The board has no Wi-Fi network or address. Connect it to a computer and open the settings page (the QR code links to it). |
 | `no Wi-Fi network set` | Set up Wi-Fi on the settings page. |
 | `no connection to "<SSID>"` | Check the name and password, and that the network is 2.4GHz. |
 | `collection dates not found` or HTTP 406 | 406 means the Council refused the connection; it blocks VPNs. Otherwise check the Assessment number. |
-| `--°` instead of the weather | Neither the forecast nor the onboard sensor could be read. |
-| "Battery flat, CHARGE" | The board has switched itself off. Plug in USB-C (press **PWR** if nothing changes); it refreshes while it charges. |
+| `--°` instead of the weather | No forecast: no location is set, the forecast is turned off, or it hasn't been fetched yet. |
+| "Battery flat, CHARGE" | The battery is empty and the board is asleep. Plug in USB-C and press the button; it carries on while it charges. |
 
 </details>
 
@@ -140,10 +139,10 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | Out of date | Low battery | Several problems | Battery flat | Not set up |
 | :---: | :---: | :---: | :---: | :---: |
 | ![Schedule out of date](docs/images/screen_stale.png) | ![Low battery](docs/images/screen_low_battery.png) | ![Offline, low battery and out of date](docs/images/screen_offline.png) | ![Battery flat](docs/images/screen_charge.png) | ![A QR code for the settings page](docs/images/screen_setup.png) |
-| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up while the board is off | No Wi-Fi or address yet; the QR code opens the settings page |
+| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up until it's charged | No Wi-Fi or address yet; the QR code opens the settings page |
 
 - **Binny** picks a random face each day, never the same two days running, with special faces on bin night and collection day. Worried when offline or out of date, sleepy when the battery is low.
-- **Weather** is today's midday forecast until 2pm, then tomorrow's, so `TONIGHT` shows collection day. With no forecast, it shows the indoor temperature, labelled "inside".
+- **Weather** is today's midday forecast until 2pm, then tomorrow's, so `TONIGHT` shows collection day. Offline, it shows the last forecast it fetched; with none at all, `--°`.
 - **Last known** replaces the day when the pickup has passed or the last fetch is over 48 hours old.
 
 <details>
@@ -176,16 +175,15 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 | --- | --- |
 | **00:05** every night | Full refresh: Wi-Fi, clock, schedule, weather, update check, redraw (12–18 s) |
 | **18:00** before a pickup | Full refresh showing `TONIGHT` |
-| **PWR**, power on or reset | Full refresh straight away |
+| **The button**, or plugging in the battery | Full refresh straight away |
 | After a failed refresh | Retry hourly, up to three times |
 | Below 3.7V | Also wake hourly, just to read the battery |
-| Below 3.5V | Show "Battery flat, CHARGE" and switch off |
+| Below 3.5V | Show "Battery flat, CHARGE" and sleep, checking every 6 hours for charging |
 
 | Control | Does |
 | --- | --- |
-| **PWR** | Restart and refresh. On battery, also turns the board on. |
-| **BOOT** | Hold while powering on for download mode |
-| **Red LED** | Charging (the charger's own; the firmware uses no LEDs) |
+| **The button** | Wake and refresh. With a computer connected, it stays awake for the settings page. |
+| **Charge LED** | Charging (the XIAO's own; the firmware uses no LEDs) |
 
 <details>
 <summary><b>When things go wrong</b></summary>
@@ -204,48 +202,18 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 
 ## Battery and power
 
-> [!IMPORTANT]
-> **On the Waveshare board, a 500mAh battery lasts 4–5 days.** Almost all of it goes on the board's battery hold circuit while asleep, which firmware can't avoid. [Version 2 hardware](#version-2-hardware) is designed to fix this.
+> [!NOTE]
+> **Battery life on 500mAh should be over a year:** the board draws about 20–25µA asleep, around 1mAh a day, plus a refresh or two. It hasn't been measured over a full discharge yet; the battery log on the settings page will show it.
 
-- **Cutoff:** below 3.5V (about 5% left), the board draws "Battery flat, CHARGE" and releases its battery hold, switching itself off completely. **PWR** or USB turns it back on. On USB it carries straight on while it charges.
-- **Hourly checks near empty:** below 3.7V the voltage can fall to 3V within a day, so the board reads the battery every hour to catch the cutoff.
+- **Cutoff:** below 3.5V (about 5% left), the board draws "Battery flat, CHARGE" and sleeps, checking every 6 hours whether it's charging. The battery's own protection circuit is the last line of defence. On USB it carries straight on while it charges.
+- **Hourly checks near empty:** below 3.7V the voltage can fall quickly, so the board reads the battery every hour to catch the cutoff.
 - **Battery log:** the board logs its battery level, wakes and time awake each day for 60 days. The settings page charts it, estimates days remaining and exports CSV.
-
-<details>
-<summary><b>Measured battery life</b></summary>
-
-![Daily battery level, October to December 2026: flat at 100% while on USB, then discharges from about 90% to empty in 4 to 5 days, and from 75% in 3](docs/images/battery_log.svg)
-
-| Discharge | Start | End | Days | Firmware |
-| --- | --- | --- | --- | --- |
-| 27–31 Oct | 92% (4.12V) | 10% (3.57V) | 4 | v1.4.1 |
-| 12–17 Nov | 88% (4.08V) | empty (3.03V) | 5 | v1.4.2 |
-| 20–23 Nov | 83% (4.04V) | flat between daily checks | 4 | v1.4.4 |
-| 26–30 Nov | 93% (4.13V) | charge screen at 3.50V | 4½ | v1.4.5 |
-| 2–5 Dec | 75% (3.97V), part charged | charge screen at 3.50V | 3 | v1.4.6 |
-
-| Where the power goes | Cost |
-| --- | --- |
-| Battery hold: transistor T2 is driven through a 1kΩ resistor (R64) the whole time the board is on | ~2.5mA |
-| Audio regulator: held off by firmware against a 10kΩ pull-up (R89) | ~0.33mA |
-| Refreshes: ~0.3W for 12–18 s, so 0.3–0.4mAh each | < 1mAh a day |
-
-What the logs taught:
-
-- **v1.4.4** checked the battery only once a day, and it went flat between checks. v1.4.5 added the hourly checks near empty, and its next discharge ended at the 3.5V cutoff as intended.
-- **v1.4.5** blinked the LED every 10 minutes when low: 67 wakes and 9.6 minutes awake on its last day. v1.4.6 removed all LED blinks, and its last day took 18 wakes and 23 seconds awake, the hourly checks costing well under a second each.
-- **Days logged twice** after a reflash: the clock drift correction was lost, so the first nightly wake came just before midnight. v1.4.6 keeps it in flash, and every day since has a single row.
-
-The drain hasn't changed across firmware versions: about 4–5mA, or roughly 100–120mAh a day. Percentages are estimated from voltage. The data is in `docs/data/battery-log-waveshare.csv`.
-
-</details>
 
 <details>
 <summary><b>Power details</b></summary>
 
-- **Battery reading:** a 1:2 divider on GPIO0 and a LiPo discharge curve. It reads high while charging, and full with no battery.
-- **Panel power** is on only while redrawing. The audio circuits are held off.
-- **Clock drift:** the sleep clock runs about 4.5 minutes a day fast. Each time sync measures it (`Clock corrected by ...`), and sleeps are stretched to match.
+- **Battery reading:** a 1:2 divider (two 1MΩ resistors) on D0 and a LiPo discharge curve. It reads high while charging, and full with no battery.
+- **Clock drift:** the sleep clock runs a few minutes a day fast. Each time sync measures it (`Clock corrected by ...`), and sleeps are stretched to match.
 - **USB:** a sleeping board's USB is off. It stays awake while a computer is connected; chargers don't count. Turn off **Stay awake on USB** to test real sleep while plugged in.
 
 </details>
@@ -278,14 +246,11 @@ Each night the board checks this project's [latest release](https://github.com/a
 
 </details>
 
-<a id="version-2-hardware"></a>
+<a id="hardware"></a>
 
-## Version 2 hardware
+## Hardware
 
-> [!WARNING]
-> **In progress.** The firmware builds for it, but it hasn't been tested on real hardware yet.
-
-Version 2 swaps the all-in-one board for a Seeed XIAO ESP32C6, a Waveshare e-paper module and a few small parts. The chip and display controller are the same, so the firmware and drawings carry over. Without the Waveshare board's battery hold (~2.5mA), audio circuits and extra chips, it should draw about 20–25µA asleep: around 1mAh a day, or over a year on 500mAh.
+A Seeed XIAO ESP32C6, a Waveshare 1.54" e-paper module, a 500mAh LiPo and a button, in a case. Asleep, it should draw about 20–25µA: around 1mAh a day, or over a year on 500mAh.
 
 <details>
 <summary><b>Parts list (about US$25–35)</b></summary>
@@ -327,20 +292,19 @@ Version 2 swaps the all-in-one board for a Seeed XIAO ESP32C6, a Waveshare e-pap
 </details>
 
 <details>
-<summary><b>Building, flashing and differences</b></summary>
+<summary><b>Building and flashing</b></summary>
 
 ```sh
-pio run -e xiao-esp32c6 -t upload
+pio run -t upload      # the XIAO is the default build
 ```
 
-Releases include `-xiao` files, and a XIAO only installs those.
+Release files with `-xiao` in their names are for this hardware, and a XIAO only installs those.
 
-| On the XIAO | Why |
+| Note | Why |
 | --- | --- |
-| A flat battery leaves the charge screen up and deep sleeps, checking every 6 hours for charging | It can't switch itself off; the battery's protection circuit is the last line of defence |
-| `--°` when there's no forecast | No indoor sensor |
 | Logs over USB only | UART0's pin is D6, the display's CS line |
 | 1.9MB app slots (the app is 1.6MB) | 4MB flash |
+| ESP-IDF through PlatformIO, not Arduino | `dependencies.lock` pins LVGL and cJSON |
 
 </details>
 
@@ -404,19 +368,50 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 
 - **Themes:** each theme is a folder in `themes/`. `python3 tools/themes/build_pack.py` turns them into the packs built into the firmware, converting the fonts (only the characters used) and the PNGs. The first run needs Node.js for the fonts. See [docs/themes.md](docs/themes.md).
 - **Doodle drawings:** SVG in `tools/doodles/make_doodles.py`, drawn twice and roughened to wobble like pen on paper, then saved as PNGs in `themes/doodle/art/`.
-- **Other themes' drawings:** `tools/themes/make_<key>.py`, sharing `tools/themes/art.py`. The drawing scripts need macOS. Rebuild the packs after running one.
+- **Kawaii pixel's drawings:** `tools/themes/make_kawaii.py`, using `tools/themes/art.py`. The drawing scripts need macOS. Rebuild the packs after running one.
 - **Art from an artist:** `tools/themes/art_pack.py` exports a theme's images, imports redrawn ones, and draws the theme sheets.
 
 </details>
 
 <details>
-<summary><b>Waveshare board notes</b></summary>
+<summary><b>Prototyping board (Waveshare ESP32-C6 1.54" e-Paper)</b></summary>
 
-[Specs, pinout and schematic](https://docs.waveshare.com/ESP32-C6-ePaper-1.54), and [examples](https://github.com/waveshareteam/ESP32-C6-ePaper-1.54).
+The project started on the all-in-one [Waveshare ESP32-C6 1.54" e-Paper board](https://www.waveshare.com/esp32-c6-epaper-1.54.htm). It's deprecated for everyday use, because its battery hold circuit drains a 500mAh battery in 4–5 days, but it's kept for prototyping: it needs no wiring, and has an indoor temperature sensor.
 
-- The I/O expander drives panel power (EXIO0), the audio supply (EXIO1) and the battery hold (EXIO5). It's never reset, as that would release the hold.
-- PWR (GPIO2) can wake the chip from deep sleep; BOOT (GPIO9) can't.
-- ESP-IDF through PlatformIO, not Arduino. `dependencies.lock` pins LVGL and cJSON.
+- **Build and flash:** `pio run -e esp32-c6-devkitc-1 -t upload`, or `tools/provision.sh waveshare`. Releases still include its firmware, so a prototype keeps updating itself.
+- **Buttons:** PWR restarts and refreshes, and turns the board on when it's on battery; hold BOOT while powering on for download mode. PWR (GPIO2) can wake the chip from deep sleep; BOOT (GPIO9) can't.
+- **Indoor sensor:** an SHTC3. With no forecast, the screen shows the indoor temperature, labelled "inside". Its correction (`TEMPERATURE_OFFSET_C` in `src/config.h`) isn't on the settings page.
+- **Power:** below 3.5V it draws the charge screen and releases its battery hold, switching off completely. The I/O expander drives panel power (EXIO0), the audio supply (EXIO1) and the battery hold (EXIO5); it's never reset, as that would release the hold.
+- [Specs, pinout and schematic](https://docs.waveshare.com/ESP32-C6-ePaper-1.54), and [examples](https://github.com/waveshareteam/ESP32-C6-ePaper-1.54).
+
+</details>
+
+<details>
+<summary><b>Prototyping board: measured battery life</b></summary>
+
+![Daily battery level, October to December 2026: flat at 100% while on USB, then discharges from about 90% to empty in 4 to 5 days, and from 75% in 3](docs/images/battery_log.svg)
+
+| Discharge | Start | End | Days | Firmware |
+| --- | --- | --- | --- | --- |
+| 27–31 Oct | 92% (4.12V) | 10% (3.57V) | 4 | v1.4.1 |
+| 12–17 Nov | 88% (4.08V) | empty (3.03V) | 5 | v1.4.2 |
+| 20–23 Nov | 83% (4.04V) | flat between daily checks | 4 | v1.4.4 |
+| 26–30 Nov | 93% (4.13V) | charge screen at 3.50V | 4½ | v1.4.5 |
+| 2–5 Dec | 75% (3.97V), part charged | charge screen at 3.50V | 3 | v1.4.6 |
+
+| Where the power goes | Cost |
+| --- | --- |
+| Battery hold: transistor T2 is driven through a 1kΩ resistor (R64) the whole time the board is on | ~2.5mA |
+| Audio regulator: held off by firmware against a 10kΩ pull-up (R89) | ~0.33mA |
+| Refreshes: ~0.3W for 12–18 s, so 0.3–0.4mAh each | < 1mAh a day |
+
+What the logs taught:
+
+- **v1.4.4** checked the battery only once a day, and it went flat between checks. v1.4.5 added the hourly checks near empty, and its next discharge ended at the 3.5V cutoff as intended.
+- **v1.4.5** blinked the LED every 10 minutes when low: 67 wakes and 9.6 minutes awake on its last day. v1.4.6 removed all LED blinks, and its last day took 18 wakes and 23 seconds awake, the hourly checks costing well under a second each.
+- **Days logged twice** after a reflash: the clock drift correction was lost, so the first nightly wake came just before midnight. v1.4.6 keeps it in flash, and every day since has a single row.
+
+The drain hasn't changed across firmware versions: about 4–5mA, or roughly 100–120mAh a day. Percentages are estimated from voltage. The data is in `docs/data/battery-log-waveshare.csv`.
 
 </details>
 
@@ -426,11 +421,5 @@ The preview uses the firmware's own layout code, fonts and drawings, and warns i
 
 - Project code and drawings: MIT (see [`LICENSE`](LICENSE))
 - Gochi Hand font, © 2011 Juan Pablo del Peral (Huerta Tipográfica): SIL Open Font License 1.1
-- Chakra Petch font, © 2018 The Chakra Petch Project Authors: SIL Open Font License 1.1
-- Space Mono font, © 2016 The Space Mono Project Authors: SIL Open Font License 1.1
-- IBM Plex Serif and IBM Plex Sans fonts, © 2017 IBM Corp.: SIL Open Font License 1.1
 - Pixelify Sans font, © 2021 The Pixelify Sans Project Authors: SIL Open Font License 1.1
-- Bangers font, © 2010 The Bangers Project Authors: SIL Open Font License 1.1
-- Comic Neue font, © 2014 The Comic Neue Project Authors: SIL Open Font License 1.1
-- Press Start 2P font, © 2012 The Press Start 2P Project Authors: SIL Open Font License 1.1
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0
