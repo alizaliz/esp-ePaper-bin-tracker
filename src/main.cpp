@@ -187,7 +187,7 @@ static const char* reset_reason_name(esp_reset_reason_t reason) {
 static void log_wakeup_cause(void) {
   const uint32_t causes = esp_sleep_get_wakeup_causes();
   if (causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) {
-    printf("Woke by the PWR button\n");
+    printf("Woke by the button\n");
   } else if (causes & BIT(ESP_SLEEP_WAKEUP_TIMER)) {
     printf("Woke from deep sleep (timer)\n");
   } else {
@@ -368,7 +368,7 @@ static void stay_awake_while_usb_connected(void) {
   if (awake_cap_timer != nullptr) esp_timer_stop(awake_cap_timer);
 
   printf("Computer connected over USB: staying awake for flashing, logs and the config "
-         "page. Unplug to sleep, or press PWR to restart.\n");
+         "page. Unplug to sleep, or press the button to restart.\n");
   // Only act on a press that starts while awake, not one still held from
   // waking the board.
   bool armed = !pwr_button_pressed();
