@@ -59,7 +59,8 @@
     "bins": {
       "rubbish": "bin_rubbish.png",
       "recycling": "bin_recycling.png",
-      "food": "bin_food.png"
+      "food": "bin_food.png",
+      "garden": "bin_garden.png"
     },
     "weather": {
       "clear": "weather_clear.png",

@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "bin_schedule.h"
 #include "cJSON.h"
 #include "esp_err.h"
 
@@ -11,7 +12,6 @@
 struct Settings {
   char wifiSsid[33];
   char wifiPassword[65];
-  char councilAddressId[24];
   bool useOnlineWeather;
   double latitude;   // NAN, with longitude, until a location is set
   double longitude;
@@ -25,6 +25,8 @@ struct Settings {
   bool stayAwakeOnUsb;
   bool autoUpdate;
   char theme[16];  // the theme's key, see src/ui/theme.h; an unknown key draws the default theme
+  BinRule bins[BIN_TYPE_COUNT];  // by BinType; everyWeeks 0 for a bin that isn't collected
+  HolidayRule holidayRule;
 };
 
 // The low battery warning can't be set below this: the board switches itself
@@ -46,12 +48,12 @@ const Settings& get();
 std::string save(const Settings& updated);
 
 // Forgets the saved settings, going back to the defaults built into the
-// firmware. Release builds have no Wi-Fi, address or location, so the board
+// firmware. Release builds have no Wi-Fi, bins or location, so the board
 // shows the setup screen until it's set up again.
 esp_err_t reset();
 
-// Whether the board has what it needs to fetch the schedule: a Wi-Fi network
-// and a Council address. Until then it shows the setup screen.
+// Whether the board has what it needs: a Wi-Fi network (for the clock) and at
+// least one bin. Until then it shows the setup screen.
 bool isConfigured(const Settings& s);
 
 // Whether a weather location is set.

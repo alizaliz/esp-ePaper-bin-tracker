@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Builds and runs the tests on a computer. Run from the repo root. Arguments
-# are passed to the council parser tests (e.g. --live page.html).
+# Builds and runs the tests on a computer. Run from the repo root.
 set -euo pipefail
 mkdir -p tests/build
-c++ -std=c++17 -Wall -Wextra -Isrc tests/council_parser_test.cpp src/council_parser.cpp \
-  -o tests/build/council_parser_test
-tests/build/council_parser_test "$@"
-[ "${1:-}" = "--live" ] && exit 0
-
 c++ -std=c++17 -Wall -Wextra -Isrc tests/bin_schedule_test.cpp src/bin_schedule.cpp -o tests/build/bin_schedule_test
 CJSON=managed_components/espressif__cjson/cJSON
 cc -c "$CJSON/cJSON.c" -o tests/build/cJSON.o

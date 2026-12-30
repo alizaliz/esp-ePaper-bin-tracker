@@ -18,7 +18,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "auckland_council_client.h"
+#include "bin_schedule.h"
+#include "board_offset.h"
 #include "holidays.h"
 #include "battery.h"
 #include "board_pins.h"
@@ -27,7 +28,6 @@
 #include "collection_types.h"
 #include "settings.h"
 #include "display_manager.h"
-#include "fetch_policy.h"
 #include "network.h"
 #include "ota_updater.h"
 #include "shtc3.h"
@@ -59,9 +59,6 @@ static const int UPDATE_CHECK_INTERVAL_S = 20 * 60 * 60;
 static const int UPDATE_MIN_BATTERY_PERCENT = 30;
 static const int UPDATE_MAX_AWAKE_S = 5 * 60;
 
-// A schedule older than this is shown as possibly out of date.
-static const int STALE_AFTER_S = 48 * 60 * 60;
-
 // Below this, the board leaves a "charge me" screen up and switches itself
 // off, so the cell isn't run down far enough to harm it. A resting LiPo at
 // 3.5V has about 5% left: enough margin that the Wi-Fi current of the next
@@ -79,22 +76,23 @@ static const int FLAT_RECHECK_INTERVAL_S = 6 * 60 * 60;
 static const int WIFI_TIMEOUT_MS = 15000;
 static const int NTP_TIMEOUT_MS = 10000;
 
-// The last schedule fetched. Kept in RTC memory across deep sleep, and saved
-// to flash so it also survives power loss and reflashing. Lets the screen (and
-// the readings on it) still be refreshed when a fetch fails.
+// The next pickup, worked out from the bins set up and the public holidays.
+// Kept in RTC memory across deep sleep, and saved to flash so it also
+// survives power loss and reflashing: until the clock is set again, the
+// screen shows it (as possibly out of date).
 struct Schedule {
   bool valid;
   Date pickup;
   bool rubbish;
   bool recycling;
   bool foodScraps;
-  time_t fetchedAt;  // when it was fetched, as a time() value
+  bool garden;
 };
 RTC_DATA_ATTR static Schedule last_schedule = {};
 
 // Flash key for the schedule. Change it if Schedule's layout changes, so an
 // old saved copy is ignored rather than misread.
-static const char* SCHEDULE_KEY = "schedule_v1";
+static const char* SCHEDULE_KEY = "schedule_v2";
 
 // When the next full refresh (Wi-Fi, fetch, redraw) is due, as a time()
 // value. Wakes in between only read the battery.
@@ -104,12 +102,9 @@ RTC_DATA_ATTR static bool battery_low = false;
 RTC_DATA_ATTR static int last_battery_mv = 0;
 // Set while the charge screen is up on a board that can't switch itself off.
 RTC_DATA_ATTR static bool charge_screen_up = false;
-// Whether the setup screen (shown until there's Wi-Fi and an address) is up.
+// Whether the setup screen (shown until there's Wi-Fi and a bin) is up.
 RTC_DATA_ATTR static bool setup_screen_up = false;
 RTC_DATA_ATTR static int failed_refreshes = 0;
-// Set after a successful fetch. RTC memory is cleared by power loss, so this
-// is false until the first fetch after power returns.
-RTC_DATA_ATTR static bool fetched_since_power_on = false;
 RTC_DATA_ATTR static time_t last_update_check = 0;
 // How fast the clock runs during deep sleep, as a fraction (0.003 = 0.3% fast),
 // measured at each clock sync. The chip's sleep clock is an RC oscillator
@@ -227,22 +222,15 @@ static Date local_date(time_t t) {
 
 static Date local_today(void) { return local_date(time(nullptr)); }
 
-// Year to resolve the Council's year-less dates against: the clock's year, or
-// the firmware build year if the clock hasn't been set.
-static int reference_year(void) {
-  if (clock_is_set()) return local_today().year;
-  return atoi(__DATE__ + strlen(__DATE__) - 4);  // "Mmm dd yyyy"
-}
-
 // The next WAKE_HOUR:WAKE_MINUTE local time after now, plus this board's own
-// offset (up to an hour), so boards don't all call the Council site at once.
+// offset (up to an hour), so boards don't all call the same servers at once.
 static time_t next_wake_time(void) {
   const time_t now = time(nullptr);
   struct tm wake;
   localtime_r(&now, &wake);
   wake.tm_hour = WAKE_HOUR;
   wake.tm_min = WAKE_MINUTE;
-  wake.tm_sec = fetch_policy::boardOffsetSeconds();  // mktime carries it into minutes
+  wake.tm_sec = board_offset::seconds();  // mktime carries it into minutes
   wake.tm_isdst = -1;
   time_t next = mktime(&wake);
   if (next <= now) {
@@ -299,7 +287,7 @@ static time_t schedule_next_refresh(bool refresh_ok) {
 
   if (!refresh_ok && failed_refreshes <= MAX_RETRIES) {
     // Spread retries out by board too.
-    const time_t retry = now + RETRY_INTERVAL_S + fetch_policy::boardOffsetSeconds() % 600;
+    const time_t retry = now + RETRY_INTERVAL_S + board_offset::seconds() % 600;
     if (retry < next) {
       printf("Refresh failed (%d in a row); retrying in %d minutes\n", failed_refreshes,
              RETRY_INTERVAL_S / 60);
@@ -610,49 +598,50 @@ static weather::Midday fetch_weather(bool& reached) {
   return cached_midday();
 }
 
-// Fetches the schedule and works out the next pickup day and which bins go out.
-static bool fetch_schedule(Schedule& schedule, https::Response* response) {
-  std::vector<CollectionDay> days;
-  if (!auckland_council::fetchCollectionDays(settings::get().councilAddressId, reference_year(), days,
-                                             response)) {
-    printf("Failed to fetch collection dates for address ID %s\n", settings::get().councilAddressId);
-    return false;
+// Works out the next pickup from the bins set up and the public holidays.
+// Needs the clock; without it the last schedule stays. Saves to flash only
+// when the pickup changes, to spare the flash.
+static void update_schedule(void) {
+  if (!clock_is_set()) return;
+  const Settings& s = settings::get();
+  const holidays::Data& h = holidays::get();
+  const NextPickup next = bin_schedule::next(daysFromDate(local_today()), s.bins, s.holidayRule, h.days, h.count);
+  Schedule schedule = {};
+  if (next.valid) {
+    schedule.valid = true;
+    schedule.pickup = next.date;
+    schedule.rubbish = next.bins[static_cast<int>(BinType::Rubbish)];
+    schedule.recycling = next.bins[static_cast<int>(BinType::Recycling)];
+    schedule.foodScraps = next.bins[static_cast<int>(BinType::FoodScraps)];
+    schedule.garden = next.bins[static_cast<int>(BinType::Garden)];
+    printf("Next pickup %04d-%02d-%02d: rubbish %d, recycling %d, food scraps %d, garden %d\n",
+           next.date.year, next.date.month, next.date.day, schedule.rubbish, schedule.recycling,
+           schedule.foodScraps, schedule.garden);
+  } else {
+    printf("No bins set up\n");
   }
-
-  Date next = days.front().date;
-  for (const auto& day : days) {
-    if (day.date < next) next = day.date;
-  }
-
-  schedule = {};
-  schedule.valid = true;
-  schedule.pickup = next;
-  for (const auto& day : days) {
-    if (!(day.date == next)) continue;
-    switch (day.type) {
-      case BinType::Rubbish: schedule.rubbish = true; break;
-      case BinType::Recycling: schedule.recycling = true; break;
-      case BinType::FoodScraps: schedule.foodScraps = true; break;
-      case BinType::Garden: break;  // the Council page doesn't list it
+  const Schedule& old = last_schedule;
+  const bool changed = schedule.valid != old.valid || !(schedule.pickup == old.pickup) ||
+                       schedule.rubbish != old.rubbish || schedule.recycling != old.recycling ||
+                       schedule.foodScraps != old.foodScraps || schedule.garden != old.garden;
+  if (changed) {
+    last_schedule = schedule;
+    if (storage::save(SCHEDULE_KEY, &last_schedule, sizeof(last_schedule)) != ESP_OK) {
+      printf("Failed to save the schedule to flash\n");
     }
   }
-  printf("Next pickup %04d-%02d-%02d: rubbish %d, recycling %d, food scraps %d\n", next.year,
-         next.month, next.day, schedule.rubbish, schedule.recycling, schedule.foodScraps);
-  return true;
 }
 
-// Whether the schedule shown may be out of date: the pickup day has passed,
-// or the last successful fetch was more than STALE_AFTER_S ago. Without a set
-// clock neither can be checked, so it counts as stale unless it was fetched
-// since power on.
+// Whether the schedule shown may be out of date: the clock isn't set (so it's
+// the one saved before power was lost), or the public holidays have run out
+// and haven't been refreshed, so a holiday could move the pickup unseen.
 static bool schedule_is_stale(void) {
   if (!last_schedule.valid) return false;
-  if (!clock_is_set()) return !fetched_since_power_on;
+  if (!clock_is_set()) return true;
+  const int32_t today = daysFromDate(local_today());
   if (last_schedule.pickup < local_today()) return true;
-  // A fetch made before the clock was set has no usable timestamp; rely on
-  // the pickup date check above.
-  const time_t fetched = last_schedule.fetchedAt;
-  return fetched > 1735689600 && time(nullptr) - fetched > STALE_AFTER_S;
+  const holidays::Data& h = holidays::get();
+  return settings::get().holidayRule != HolidayRule::None && h.country[0] != '\0' && today > h.coveredUntil;
 }
 
 // Redraws the screen.
@@ -673,6 +662,7 @@ static void refresh_display(bool online, const weather::Midday& forecast,
   data.rubbish = last_schedule.rubbish;
   data.recycling = last_schedule.recycling;
   data.foodScraps = last_schedule.foodScraps;
+  data.garden = last_schedule.garden;
   data.wifiConnected = online;
   data.batteryLow = battery_low;
   // Advances by one each night, so the mascot's face varies day to day.
@@ -748,10 +738,8 @@ static void full_refresh(int battery_pct) {
     mark = now;
     return ms;
   };
-  int wifi_ms = 0, clock_ms = 0, weather_ms = 0, schedule_ms = 0, update_ms = 0, theme_ms = 0;
-  // Set when the schedule wasn't fetched on purpose (already fetched today, or
-  // the Council site is refusing requests), so there's nothing to retry.
-  bool no_retry = false;
+  int wifi_ms = 0, clock_ms = 0, weather_ms = 0, holidays_ms = 0, update_ms = 0, theme_ms = 0;
+  bool clock_synced = false;
 
   const IndoorReading sensor = read_sensor();
   weather::Midday forecast;
@@ -760,7 +748,6 @@ static void full_refresh(int battery_pct) {
   lap();
   const bool online = network::connect(WIFI_TIMEOUT_MS) == ESP_OK;
   wifi_ms = lap();
-  bool fetched = false;
   if (online) {
     if (clock_is_set()) stats::recordWifi(local_today(), network::lastConnectMs());
     // Log how far the clock drifted since the last sync, to judge whether
@@ -769,7 +756,8 @@ static void full_refresh(int battery_pct) {
     struct timeval before;
     gettimeofday(&before, nullptr);
     const int64_t before_us = esp_timer_get_time();
-    if (network::syncTime(NTP_TIMEOUT_MS) != ESP_OK) {
+    clock_synced = network::syncTime(NTP_TIMEOUT_MS) == ESP_OK;
+    if (!clock_synced) {
       printf("Failed to sync the clock\n");
     } else if (had_clock) {
       struct timeval after;
@@ -798,53 +786,28 @@ static void full_refresh(int battery_pct) {
       forecast = fetch_weather(weather_reached);
     }
     weather_ms = lap();
-    // The Council site is asked at most once a day when all is well (see
-    // fetch_policy). New firmware always checks, to prove it can.
-    const Date today = clock_is_set() ? local_today() : Date{};
-    const char* address = settings::get().councilAddressId;
-    Schedule schedule;
-    bool council_answered = false;
-    if (fetch_policy::shouldFetch(today, address, last_schedule.valid ? last_schedule.fetchedAt : 0,
-                                  last_schedule.pickup, ota::isPendingVerify())) {
-      https::Response response;
-      fetched = fetch_schedule(schedule, &response);
-      fetch_policy::recordAttempt(today, address, response.status, response.retryAfterS);
-      const bool refused = fetch_policy::isRefusal(response.status);
-      if (clock_is_set()) stats::recordCouncilRequest(today, refused);
-      // Any answer other than a page without dates (which may be this
-      // firmware's parser) proves Wi-Fi, DNS and TLS work.
-      council_answered = response.status != 0 && response.status != 200;
-      no_retry = !fetched && (refused || response.retryAfterS > 0);
-    } else {
-      no_retry = true;
-    }
-    schedule_ms = lap();
-    // New firmware is kept once it has shown it works: it fetched the
-    // schedule, or a server answered when the Council site refused it or
-    // wasn't asked. Otherwise the previous version is restored on the next
-    // restart. A refusal from the Council shouldn't roll back a good update.
-    if (fetched || council_answered || (no_retry && weather_reached)) {
-      ota::markHealthy();
-    }
-    if (fetched) {
+    // Only when the list is about to run out (once a year).
+    if (clock_is_set()) holidays::refresh(daysFromDate(local_today()));
+    holidays_ms = lap();
+    // New firmware is kept once it has shown it can get online: the clock
+    // synced or the weather service answered. Otherwise the previous version
+    // is restored on the next restart.
+    if (clock_synced || weather_reached) ota::markHealthy();
+    if (clock_synced) {
       maybe_update_firmware(battery_pct);
       update_ms = lap();
-      schedule.fetchedAt = time(nullptr);
-      last_schedule = schedule;
-      fetched_since_power_on = true;
-      if (storage::save(SCHEDULE_KEY, &last_schedule, sizeof(last_schedule)) != ESP_OK) {
-        printf("Failed to save the schedule to flash\n");
-      }
-    } else if (last_schedule.valid) {
-      printf("Using the last fetched schedule\n");
     }
     lap();
     maybe_download_theme();
     theme_ms = lap();
     network::disconnect();
   } else {
-    printf("Offline; using the last fetched schedule if there is one\n");
+    printf("Offline\n");
   }
+
+  // Needs only the clock, which keeps time through deep sleep, so the pickup
+  // (and TONIGHT and TODAY) stay right while offline.
+  update_schedule();
 
   if (clock_is_set()) {
     const Date today = local_today();
@@ -858,14 +821,15 @@ static void full_refresh(int battery_pct) {
   lap();
   refresh_display(online, forecast, sensor);
   const int display_ms = lap();
-  printf("Timing (ms): Wi-Fi %d, clock %d, weather %d, schedule %d, update check %d, theme %d, display %d\n",
-         wifi_ms, clock_ms, weather_ms, schedule_ms, update_ms, theme_ms, display_ms);
+  printf("Timing (ms): Wi-Fi %d, clock %d, weather %d, holidays %d, update check %d, theme %d, display %d\n",
+         wifi_ms, clock_ms, weather_ms, holidays_ms, update_ms, theme_ms, display_ms);
 
-  if (!fetched && ota::isPendingVerify()) {
-    printf("New firmware %s couldn't fetch the schedule; the previous version will be "
+  // Retried soon when it couldn't get online, for the clock and the weather.
+  const bool ok = online && clock_synced;
+  if (!ok && ota::isPendingVerify()) {
+    printf("New firmware %s couldn't get online; the previous version will be "
            "restored on the next restart\n", ota::currentVersion());
   }
-  const bool ok = fetched || no_retry;
   failed_refreshes = ok ? 0 : failed_refreshes + 1;
   next_refresh = schedule_next_refresh(ok);
   struct tm next;
@@ -971,7 +935,7 @@ extern "C" void app_main(void) {
   if (!settings::isConfigured(settings::get())) {
     // Nothing to fetch until it's set up on the config page, which restarts
     // the board. Keep the setup screen up and check the battery daily.
-    printf("Not set up yet: no Wi-Fi network or Council address. Showing the setup screen.\n");
+    printf("Not set up yet: no Wi-Fi network or bins. Showing the setup screen.\n");
     if (!timer_wake || !setup_screen_up) {
       if (display().showSetupScreen() == ESP_OK) {
         setup_screen_up = true;

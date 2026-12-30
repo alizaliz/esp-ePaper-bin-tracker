@@ -50,7 +50,7 @@ KEY_MAX = 15  # the board saves the key in a 16-byte field
 # art.sizes. Every image in a slot shares its size.
 SIZES = {"bubble": (184, 108), "bin": (34, 34), "weather": (84, 70), "mascot": (84, 84), "status": (22, 22)}
 BUBBLE, BIN, WEATHER, MASCOT, STATUS = (SIZES[k] for k in ("bubble", "bin", "weather", "mascot", "status"))
-BINS = ["rubbish", "recycling", "food"]
+BINS = ["rubbish", "recycling", "food", "garden"]
 SKIES = ["clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"]
 STATUSES = ["offline", "battery", "stale"]
 MOODS = ["ordinary", "tonight", "today"]

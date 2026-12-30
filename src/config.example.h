@@ -8,14 +8,10 @@
 // src/config.h and edit it. src/config.h is git-ignored, so credentials are
 // never committed. Without it, the build uses this file.
 
-// Wi-Fi network (2.4GHz) used to fetch the schedule and weather and set the clock.
+// Wi-Fi network (2.4GHz) used to set the clock and fetch the weather, public holidays
+// and firmware updates.
 #define WIFI_SSID ""
 #define WIFI_PASSWORD ""
-
-// Auckland Council address ID. Look your address up at
-// https://www.aucklandcouncil.govt.nz/en/rubbish-recycling/rubbish-recycling-collections/rubbish-recycling-collection-days.html
-// The results page URL ends in /<address ID>.html.
-#define COUNCIL_ADDRESS_ID ""
 
 // 1: show the midday weather forecast from Open-Meteo, falling back to the
 // onboard sensor's temperature if there's no forecast. 0: always show the
@@ -64,7 +60,7 @@
 // #define THEME_DOWNLOAD_URL "http://192.168.1.10:8000/"
 
 // The config page, shown as a QR code on the setup screen until the board has
-// Wi-Fi and an address. Change it if you publish your own fork.
+// Wi-Fi and at least one bin. Change it if you publish your own fork.
 #define SETTINGS_PAGE_URL "https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"
 
 // 1: stay awake while a computer is connected over USB, so the board can be

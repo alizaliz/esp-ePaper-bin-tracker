@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "../collection_types.h"
 #include "lvgl.h"
 
 // A theme is the art, lettering, wording and layout the screen is drawn
@@ -99,7 +100,7 @@ struct Theme {
   // but each group's images share one size.
   const lv_image_dsc_t* bubble;      // around the pickup day; tail towards the mascot
   const lv_image_dsc_t* bubbleLoud;  // filled with ink, for tonight and today
-  const lv_image_dsc_t* bins[3];     // rubbish, recycling, food scraps
+  const lv_image_dsc_t* bins[BIN_TYPE_COUNT];  // in BinType order: rubbish, recycling, food scraps, garden
   const lv_image_dsc_t* weather[8];  // in Sky order from Clear to Thunder
 
   // The mascot. Ordinary days pick from `ordinary`, never the same two
@@ -130,7 +131,7 @@ struct Theme {
   const char* usbC;         // charge screen, smallFont
   // Optional words, needed only by a theme whose screen shows them: the
   // bins' names (in bins order) and the forecast (in weather order).
-  const char* binLabels[3];
+  const char* binLabels[BIN_TYPE_COUNT];
   const char* skyWords[8];
 
   lv_color_t ink() const { return dark ? lv_color_white() : lv_color_black(); }

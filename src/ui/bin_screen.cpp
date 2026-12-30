@@ -172,11 +172,12 @@ int addHeading(lv_obj_t* screen, const BinScreenData& data, const Theme& theme, 
 // The bins going out, in a centred row, and their names if the theme says.
 void addBins(lv_obj_t* screen, const BinScreenData& data, const Theme& theme, const Element& at, int y,
              lv_color_t ink) {
-  int which[3];
+  int which[BIN_TYPE_COUNT];
   int count = 0;
   if (data.rubbish) which[count++] = 0;
   if (data.recycling) which[count++] = 1;
   if (data.foodScraps) which[count++] = 2;
+  if (data.garden) which[count++] = 3;
   for (int i = 0; i < count; ++i) {
     const lv_image_dsc_t* bin = theme.bins[which[i]];
     const int cx = at.x + (2 * i - (count - 1)) * at.stepX / 2;

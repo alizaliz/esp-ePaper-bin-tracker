@@ -139,7 +139,7 @@ bool readImage(const Reader& pack, const Entry& e, lv_image_dsc_t& out, std::str
 }
 
 
-const char* const BIN_NAMES[] = {"rubbish", "recycling", "food"};
+const char* const BIN_NAMES[BIN_TYPE_COUNT] = {"rubbish", "recycling", "food", "garden"};
 const char* const SKY_NAMES[] = {"clear", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"};
 constexpr int MAX_ELEMENTS = 64;
 constexpr int MAX_COORDINATE = 400;  // well off the 200x200 screen either way
@@ -439,7 +439,7 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
     *p.field = pack.text(p.name);
     if (*p.field == nullptr) return Reader::fail(error, std::string("missing ") + p.name), nullptr;
   }
-  for (int i = 0; i < 3; ++i) t.binLabels[i] = pack.text((std::string("text.bins.") + BIN_NAMES[i]).c_str());
+  for (int i = 0; i < BIN_TYPE_COUNT; ++i) t.binLabels[i] = pack.text((std::string("text.bins.") + BIN_NAMES[i]).c_str());
   for (int i = 0; i < 8; ++i) t.skyWords[i] = pack.text((std::string("text.skies.") + SKY_NAMES[i]).c_str());
 
   // Numbers, with the defaults for anything left out
@@ -506,6 +506,7 @@ std::unique_ptr<Loaded> load(const uint8_t* data, size_t size, std::string& erro
       {"img.bin.rubbish", &t.bins[0]},
       {"img.bin.recycling", &t.bins[1]},
       {"img.bin.food", &t.bins[2]},
+      {"img.bin.garden", &t.bins[3]},
       {"img.weather.clear", &t.weather[0]},
       {"img.weather.partly_cloudy", &t.weather[1]},
       {"img.weather.cloudy", &t.weather[2]},

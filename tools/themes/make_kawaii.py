@@ -305,7 +305,18 @@ def food():
     return g
 
 
-BINS = {"rubbish": rubbish(), "recycling": recycling(), "food": food()}
+def garden():
+    g = Grid(17, 17)
+    # A leaf: where two discs overlap, pointing to the top right.
+    leaf = disc(5.5, 5.5, 8.6) & disc(11.5, 11.5, 8.6)
+    g.outline(leaf, solid_corners=True)
+    g.line(5, 11, 11, 5)  # midrib
+    g.line(1, 15, 5, 11)  # stem
+    g.sprite("#\n#", 4, 8)  # shine
+    return g
+
+
+BINS = {"rubbish": rubbish(), "recycling": recycling(), "food": food(), "garden": garden()}
 
 
 # Status icons: 11x11 cells at 2x = 22px.

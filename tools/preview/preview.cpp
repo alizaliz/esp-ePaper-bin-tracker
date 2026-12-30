@@ -177,9 +177,10 @@ void renderTheme(lv_display_t* display, const std::string& out) {
   today.temperatureC = 21;
   render(display, today, out + "/today.png");
 
-  BinScreenData widest = upcoming;  // widest date text and temperature
+  BinScreenData widest = upcoming;  // widest date text and temperature, every bin
   widest.pickup = {2026, 9, 30};
   widest.recycling = true;
+  widest.garden = true;
   widest.sky = Sky::Snow;
   widest.temperatureC = -9;
   render(display, widest, out + "/widest.png");

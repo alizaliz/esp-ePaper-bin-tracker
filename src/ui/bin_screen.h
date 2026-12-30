@@ -17,6 +17,7 @@ struct BinScreenData {
   bool rubbish = false;
   bool recycling = false;
   bool foodScraps = false;
+  bool garden = false;
 
   bool wifiConnected = false;  // whether this refresh got online
   bool batteryLow = false;

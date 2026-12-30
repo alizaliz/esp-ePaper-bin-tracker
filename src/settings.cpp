@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "esp_log.h"
@@ -18,6 +19,7 @@
 #ifndef SETTINGS_PAGE_URL
 #define SETTINGS_PAGE_URL "https://alizaliz.github.io/esp-ePaper-bin-tracker/config/"
 #endif
+#include "holidays_parse.h"
 #include "storage.h"
 #include "ui/theme.h"
 
@@ -28,7 +30,34 @@ constexpr const char* TAG = "settings";
 
 // Flash key. Change it when Settings' layout changes, and convert the old
 // layout in load(), so saved settings aren't lost.
-constexpr const char* KEY = "settings_v4";
+constexpr const char* KEY = "settings_v5";
+
+// Layout saved by firmware that fetched the schedule from the Council's
+// website, which needed the address's Assessment number.
+constexpr const char* KEY_V4 = "settings_v4";
+struct SettingsV4 {
+  char wifiSsid[33];
+  char wifiPassword[65];
+  char councilAddressId[24];
+  bool useOnlineWeather;
+  double latitude;
+  double longitude;
+  int binNightHour;
+  bool unusedBinNightLed;
+  int lowBatteryPercent;
+  bool displayFlip;
+  bool displayDithering;
+  float temperatureOffsetC;
+  int refreshIntervalHours;
+  bool stayAwakeOnUsb;
+  bool autoUpdate;
+  char theme[16];
+};
+
+// Bin keys in the config page's JSON, by BinType. Theme packs use the same
+// names for their bin images.
+const char* const BIN_KEYS[BIN_TYPE_COUNT] = {"rubbish", "recycling", "food", "garden"};
+const char* const HOLIDAY_RULE_KEYS[HOLIDAY_RULE_COUNT] = {"none", "nextDay", "shiftWeek"};
 
 // Layout saved by firmware that kept the theme's position in a fixed list,
 // before themes became packs.
@@ -101,7 +130,6 @@ Settings defaults() {
   Settings s = {};
   strncpy(s.wifiSsid, WIFI_SSID, sizeof(s.wifiSsid) - 1);
   strncpy(s.wifiPassword, WIFI_PASSWORD, sizeof(s.wifiPassword) - 1);
-  strncpy(s.councilAddressId, COUNCIL_ADDRESS_ID, sizeof(s.councilAddressId) - 1);
   s.useOnlineWeather = USE_ONLINE_WEATHER;
   s.latitude = WEATHER_LATITUDE;
   s.longitude = WEATHER_LONGITUDE;
@@ -114,6 +142,7 @@ Settings defaults() {
   s.stayAwakeOnUsb = STAY_AWAKE_ON_USB;
   s.autoUpdate = AUTO_UPDATE;
   strncpy(s.theme, themes::key(0), sizeof(s.theme) - 1);
+  s.holidayRule = HolidayRule::ShiftWeek;  // Auckland Council's rule
   return s;
 }
 
@@ -131,9 +160,10 @@ std::string validate(const Settings& s) {
   if (password != 0 && (password < 8 || password > 63)) {
     return "Wi-Fi password must be 8 to 63 characters, or empty for an open network";
   }
-  for (const char* p = s.councilAddressId; *p; ++p) {
-    if (*p < '0' || *p > '9') return "Council address ID must be digits only";
+  for (const BinRule& bin : s.bins) {
+    if (bin.everyWeeks > MAX_EVERY_WEEKS) return "Bins go out at most every " + std::to_string(MAX_EVERY_WEEKS) + " weeks";
   }
+  if (static_cast<int>(s.holidayRule) >= HOLIDAY_RULE_COUNT) return "Unknown holiday rule";
   // No location (both NAN) is allowed: the board just skips the forecast.
   if (std::isnan(s.latitude) != std::isnan(s.longitude)) {
     return "Set both latitude and longitude, or neither";
@@ -189,12 +219,40 @@ void load() {
 
   // Convert settings saved in an older layout, keeping the new fields at
   // their defaults, and save them in the current one.
+  // The Council address has no equivalent: the bins start empty, so the board
+  // shows the setup screen until they're set on the config page.
+  SettingsV4 v4;
+  if (storage::load(KEY_V4, &v4, sizeof(v4)) == ESP_OK) {
+    Settings converted = defaults();
+    memcpy(converted.wifiSsid, v4.wifiSsid, sizeof(v4.wifiSsid));
+    memcpy(converted.wifiPassword, v4.wifiPassword, sizeof(v4.wifiPassword));
+    converted.useOnlineWeather = v4.useOnlineWeather;
+    converted.latitude = v4.latitude;
+    converted.longitude = v4.longitude;
+    converted.binNightHour = v4.binNightHour;
+    converted.lowBatteryPercent = std::max<int>(v4.lowBatteryPercent, MIN_LOW_BATTERY_PERCENT);
+    converted.displayFlip = v4.displayFlip;
+    converted.displayDithering = v4.displayDithering;
+    converted.temperatureOffsetC = v4.temperatureOffsetC;
+    converted.refreshIntervalHours = v4.refreshIntervalHours;
+    converted.stayAwakeOnUsb = v4.stayAwakeOnUsb;
+    converted.autoUpdate = v4.autoUpdate;
+    memcpy(converted.theme, v4.theme, sizeof(v4.theme));
+    ensureTerminated(converted);
+    // The old copy stays, so a rollback to the previous firmware keeps its
+    // settings. reset() clears it.
+    if (validate(converted).empty()) {
+      current = converted;  // even if saving fails, rather than lose Wi-Fi
+      if (save(converted).empty()) ESP_LOGI(TAG, "converted saved settings to the current format");
+    }
+    return;
+  }
+
   SettingsV3 v3;
   if (storage::load(KEY_V3, &v3, sizeof(v3)) == ESP_OK) {
     Settings converted = defaults();
     memcpy(converted.wifiSsid, v3.wifiSsid, sizeof(v3.wifiSsid));
     memcpy(converted.wifiPassword, v3.wifiPassword, sizeof(v3.wifiPassword));
-    memcpy(converted.councilAddressId, v3.councilAddressId, sizeof(v3.councilAddressId));
     converted.useOnlineWeather = v3.useOnlineWeather;
     converted.latitude = v3.latitude;
     converted.longitude = v3.longitude;
@@ -223,7 +281,6 @@ void load() {
     Settings converted = defaults();
     memcpy(converted.wifiSsid, v2.wifiSsid, sizeof(v2.wifiSsid));
     memcpy(converted.wifiPassword, v2.wifiPassword, sizeof(v2.wifiPassword));
-    memcpy(converted.councilAddressId, v2.councilAddressId, sizeof(v2.councilAddressId));
     converted.useOnlineWeather = v2.useOnlineWeather;
     converted.latitude = v2.latitude;
     converted.longitude = v2.longitude;
@@ -249,7 +306,6 @@ void load() {
     Settings converted = defaults();
     memcpy(converted.wifiSsid, old.wifiSsid, sizeof(old.wifiSsid));
     memcpy(converted.wifiPassword, old.wifiPassword, sizeof(old.wifiPassword));
-    memcpy(converted.councilAddressId, old.councilAddressId, sizeof(old.councilAddressId));
     converted.useOnlineWeather = old.useOnlineWeather;
     converted.latitude = old.latitude;
     converted.longitude = old.longitude;
@@ -267,7 +323,7 @@ void load() {
     return;
   }
 
-  // Nothing saved. If this build has Wi-Fi and an address built in (from a
+  // Nothing saved. If this build has Wi-Fi and bins built in (from a
   // local src/config.h), save them, so an update to a release build, which
   // has none, doesn't lose them.
   if (isConfigured(current) && save(current).empty()) {
@@ -277,7 +333,13 @@ void load() {
 
 const Settings& get() { return current; }
 
-bool isConfigured(const Settings& s) { return s.wifiSsid[0] != '\0' && s.councilAddressId[0] != '\0'; }
+bool isConfigured(const Settings& s) {
+  if (s.wifiSsid[0] == '\0') return false;
+  for (const BinRule& bin : s.bins) {
+    if (bin.everyWeeks > 0) return true;
+  }
+  return false;
+}
 
 bool hasLocation(const Settings& s) { return !std::isnan(s.latitude) && !std::isnan(s.longitude); }
 
@@ -296,6 +358,7 @@ esp_err_t reset() {
   storage::erase(KEY_V1);
   storage::erase(KEY_V2);
   storage::erase(KEY_V3);
+  storage::erase(KEY_V4);
   return storage::erase(KEY);
 }
 
@@ -303,7 +366,6 @@ cJSON* toJson(const Settings& s) {
   cJSON* json = cJSON_CreateObject();
   cJSON_AddStringToObject(json, "wifiSsid", s.wifiSsid);
   cJSON_AddBoolToObject(json, "wifiPasswordSet", s.wifiPassword[0] != '\0');
-  cJSON_AddStringToObject(json, "councilAddressId", s.councilAddressId);
   cJSON_AddBoolToObject(json, "useOnlineWeather", s.useOnlineWeather);
   // null when no location is set
   if (hasLocation(s)) {
@@ -321,6 +383,20 @@ cJSON* toJson(const Settings& s) {
   cJSON_AddNumberToObject(json, "refreshIntervalHours", s.refreshIntervalHours);
   cJSON_AddBoolToObject(json, "stayAwakeOnUsb", s.stayAwakeOnUsb);
   cJSON_AddBoolToObject(json, "autoUpdate", s.autoUpdate);
+  // The bins collected: [{"type", "everyWeeks", "date": one regular pickup}]
+  cJSON* bins = cJSON_AddArrayToObject(json, "bins");
+  for (int i = 0; i < BIN_TYPE_COUNT; ++i) {
+    if (s.bins[i].everyWeeks == 0) continue;
+    cJSON* bin = cJSON_CreateObject();
+    cJSON_AddStringToObject(bin, "type", BIN_KEYS[i]);
+    cJSON_AddNumberToObject(bin, "everyWeeks", s.bins[i].everyWeeks);
+    const Date d = dateFromDays(s.bins[i].firstDay);
+    char date[11];
+    snprintf(date, sizeof(date), "%04d-%02d-%02d", d.year, d.month, d.day);
+    cJSON_AddStringToObject(bin, "date", date);
+    cJSON_AddItemToArray(bins, bin);
+  }
+  cJSON_AddStringToObject(json, "holidayRule", HOLIDAY_RULE_KEYS[static_cast<int>(s.holidayRule)]);
   // The theme being drawn: the default if the saved one isn't here.
   cJSON_AddStringToObject(json, "theme", themes::find(s.theme) >= 0 ? s.theme : themes::key(0));
   // The themes this firmware has, for the config page's list.
@@ -349,7 +425,6 @@ std::string applyJson(const cJSON* json, Settings& s) {
   const TextField text[] = {
       {"wifiSsid", s.wifiSsid, sizeof(s.wifiSsid)},
       {"wifiPassword", s.wifiPassword, sizeof(s.wifiPassword)},
-      {"councilAddressId", s.councilAddressId, sizeof(s.councilAddressId)},
   };
   for (const TextField& f : text) {
     if ((item = cJSON_GetObjectItem(json, f.name)) != nullptr) {
@@ -399,6 +474,42 @@ std::string applyJson(const cJSON* json, Settings& s) {
       if (f.asFloat) *f.asFloat = static_cast<float>(item->valuedouble);
       if (f.asInt) *f.asInt = static_cast<int>(lround(item->valuedouble));
     }
+  }
+
+  // The whole list of bins: any bin left out isn't collected.
+  if ((item = cJSON_GetObjectItem(json, "bins")) != nullptr) {
+    if (!cJSON_IsArray(item)) return "bins must be a list";
+    BinRule bins[BIN_TYPE_COUNT] = {};
+    const cJSON* bin = nullptr;
+    cJSON_ArrayForEach(bin, item) {
+      const char* type = cJSON_GetStringValue(cJSON_GetObjectItem(bin, "type"));
+      int index = -1;
+      for (int i = 0; i < BIN_TYPE_COUNT; ++i) {
+        if (type != nullptr && strcmp(type, BIN_KEYS[i]) == 0) index = i;
+      }
+      if (index < 0) return "Unknown bin type";
+      if (bins[index].everyWeeks != 0) return "Each bin can only be listed once";
+      const cJSON* every = cJSON_GetObjectItem(bin, "everyWeeks");
+      if (!cJSON_IsNumber(every) || every->valueint < 1 || every->valueint > MAX_EVERY_WEEKS) {
+        return "Bins go out every 1 to " + std::to_string(MAX_EVERY_WEEKS) + " weeks";
+      }
+      int32_t day = 0;
+      if (!holidays::parseDay(cJSON_GetStringValue(cJSON_GetObjectItem(bin, "date")), day)) {
+        return "Each bin needs a pickup date like 2027-01-07";
+      }
+      bins[index].everyWeeks = static_cast<uint8_t>(every->valueint);
+      bins[index].firstDay = day;
+    }
+    memcpy(s.bins, bins, sizeof(bins));
+  }
+
+  if ((item = cJSON_GetObjectItem(json, "holidayRule")) != nullptr) {
+    int index = -1;
+    for (int i = 0; i < HOLIDAY_RULE_COUNT; ++i) {
+      if (cJSON_IsString(item) && strcmp(item->valuestring, HOLIDAY_RULE_KEYS[i]) == 0) index = i;
+    }
+    if (index < 0) return "Unknown holiday rule";
+    s.holidayRule = static_cast<HolidayRule>(index);
   }
 
   if ((item = cJSON_GetObjectItem(json, "theme")) != nullptr) {
