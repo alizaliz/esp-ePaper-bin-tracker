@@ -8,6 +8,9 @@ c++ -std=c++17 -Wall -Wextra -Isrc tests/council_parser_test.cpp src/council_par
 tests/build/council_parser_test "$@"
 [ "${1:-}" = "--live" ] && exit 0
 
+c++ -std=c++17 -Wall -Wextra -Isrc tests/bin_schedule_test.cpp src/bin_schedule.cpp -o tests/build/bin_schedule_test
+tests/build/bin_schedule_test
+
 # Theme packs, with AddressSanitizer. Uses the LVGL that the preview builds.
 LVGL="managed_components/lvgl__lvgl"
 [ -f tools/preview/build/liblvgl.a ] || tools/preview/run.sh > /dev/null

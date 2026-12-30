@@ -632,6 +632,7 @@ static bool fetch_schedule(Schedule& schedule, https::Response* response) {
       case BinType::Rubbish: schedule.rubbish = true; break;
       case BinType::Recycling: schedule.recycling = true; break;
       case BinType::FoodScraps: schedule.foodScraps = true; break;
+      case BinType::Garden: break;  // the Council page doesn't list it
     }
   }
   printf("Next pickup %04d-%02d-%02d: rubbish %d, recycling %d, food scraps %d\n", next.year,
