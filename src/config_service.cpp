@@ -13,6 +13,7 @@
 
 #include "board_pins.h"
 #include "ota_updater.h"
+#include "holidays.h"
 #include "settings.h"
 #include "stats.h"
 
@@ -20,7 +21,7 @@ namespace config_service {
 namespace {
 
 constexpr const char* TAG = "config";
-constexpr size_t MAX_LINE = 1024;
+constexpr size_t MAX_LINE = 4096;  // a "holidays" line can run past 1kB
 bool running = false;
 volatile bool update_requested = false;
 
@@ -66,6 +67,7 @@ void handle(const std::string& line) {
   } else if (command == "get") {
     cJSON* json = cJSON_CreateObject();
     cJSON_AddItemToObject(json, "settings", settings::toJson(settings::get()));
+    cJSON_AddItemToObject(json, "holidays", holidays::toJson());
     replyOk(json);
   } else if (command == "set") {
     Settings updated = settings::get();
@@ -73,6 +75,13 @@ void handle(const std::string& line) {
     if (error.empty()) error = settings::save(updated);
     if (error.empty()) {
       ESP_LOGI(TAG, "settings saved");
+      replyOk();
+    } else {
+      replyError(error);
+    }
+  } else if (command == "holidays") {
+    const std::string error = holidays::setFromJson(cJSON_GetObjectItem(request, "holidays"));
+    if (error.empty()) {
       replyOk();
     } else {
       replyError(error);

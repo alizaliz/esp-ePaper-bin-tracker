@@ -9,6 +9,11 @@ tests/build/council_parser_test "$@"
 [ "${1:-}" = "--live" ] && exit 0
 
 c++ -std=c++17 -Wall -Wextra -Isrc tests/bin_schedule_test.cpp src/bin_schedule.cpp -o tests/build/bin_schedule_test
+CJSON=managed_components/espressif__cjson/cJSON
+cc -c "$CJSON/cJSON.c" -o tests/build/cJSON.o
+c++ -std=c++17 -Wall -Wextra -g -fsanitize=address,undefined -Isrc -I"$CJSON" tests/holidays_test.cpp src/holidays_parse.cpp \
+  tests/build/cJSON.o -o tests/build/holidays_test
+tests/build/holidays_test
 tests/build/bin_schedule_test
 
 # Theme packs, with AddressSanitizer. Uses the LVGL that the preview builds.

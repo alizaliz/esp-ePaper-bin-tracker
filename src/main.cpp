@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 
 #include "auckland_council_client.h"
+#include "holidays.h"
 #include "battery.h"
 #include "board_pins.h"
 #include "board_power.h"
@@ -924,6 +925,7 @@ extern "C" void app_main(void) {
     printf("Flash storage init failed\n");
   }
   settings::load();
+  holidays::load();
   theme_store::init();
   config_service::start();
   // RTC memory is cleared by power loss and reflashing; fall back to the
