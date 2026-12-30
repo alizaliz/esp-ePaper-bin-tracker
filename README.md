@@ -98,7 +98,7 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | --- | --- | --- |
 | Wi-Fi network and password | — | 2.4GHz only. The password is never shown back. |
 | Bins | none | Each bin collected: how often, and one pickup date |
-| Holiday rule | A pickup on a holiday is a day later | Or every pickup after a weekday holiday that week is a day later, or none move. Auckland Council uses the first. |
+| Holiday rule | Pickups from the holiday to the end of that week are a day later | Or only a pickup on the holiday is a day later, or none move |
 | Country and region | none | Whose public holidays count. The board fetches each new year's in November. |
 | Midday forecast | on | Off leaves `--°` where the forecast would be |
 | Latitude and longitude | none | Weather location. Without one, the screen shows `--°`. |

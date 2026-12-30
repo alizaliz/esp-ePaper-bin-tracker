@@ -12,9 +12,8 @@
 enum class HolidayRule : uint8_t {
   None = 0,       // nothing: pickups go ahead on holidays
   NextDay = 1,    // a pickup that falls on a holiday moves to the next day
-                  // (Auckland Council's rule)
-  ShiftWeek = 2,  // a weekday holiday moves the rest of that week's pickups
-                  // one day later
+  ShiftWeek = 2,  // a weekday holiday moves pickups from that day to the end
+                  // of the week one day later (the default)
 };
 constexpr int HOLIDAY_RULE_COUNT = 3;
 

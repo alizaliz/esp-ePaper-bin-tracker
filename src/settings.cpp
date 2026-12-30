@@ -142,7 +142,7 @@ Settings defaults() {
   s.stayAwakeOnUsb = STAY_AWAKE_ON_USB;
   s.autoUpdate = AUTO_UPDATE;
   strncpy(s.theme, themes::key(0), sizeof(s.theme) - 1);
-  s.holidayRule = HolidayRule::NextDay;  // Auckland Council's rule
+  s.holidayRule = HolidayRule::ShiftWeek;
   return s;
 }
 

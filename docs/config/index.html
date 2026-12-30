@@ -199,11 +199,11 @@
         <div id="binRows"></div>
         <label for="holidayRule" style="margin-top:16px">When there's a public holiday</label>
         <select id="holidayRule">
-          <option value="nextDay">A pickup on a holiday is a day later</option>
-          <option value="shiftWeek">Every pickup after a weekday holiday that week is a day later</option>
+          <option value="shiftWeek">Pickups from the holiday to the end of that week are a day later</option>
+          <option value="nextDay">Only a pickup on the holiday is a day later</option>
           <option value="none">Pickups go ahead as usual</option>
         </select>
-        <div class="hint">Auckland Council uses the first. Your council's website says which applies; check <b>Coming up</b> against it.</div>
+        <div class="hint">For example, with the first: after a Wednesday holiday, Wednesday to Sunday pickups are a day later and Monday's and Tuesday's are unchanged. Check <b>Coming up</b> against your council's calendar.</div>
         <h3>Coming up</h3>
         <ul id="preview"></ul>
         <div class="hint">If your collection days change, update them here.</div>
@@ -1011,8 +1011,7 @@ function showBoardSchedule(s, holidays) {
     }
     row.on.dispatchEvent(new Event("change"));
   }
-  // A board not set up yet may carry an older default.
-  $("holidayRule").value = (s.bins.length && s.holidayRule) || "nextDay";
+  $("holidayRule").value = s.holidayRule || "shiftWeek";
   boardHolidays = holidays && holidays.country ? holidays : null;
   if (boardHolidays) chooseCountry(boardHolidays.country, boardHolidays.region);
   else if (!$("country").value) chooseCountry("NZ", "NZ-AUK");

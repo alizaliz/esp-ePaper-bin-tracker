@@ -95,6 +95,17 @@ void testShiftWeek() {
   CHECK(same(actual(2027, 12, 29), 2027, 12, 31));  // Wednesday: two days later
   CHECK(same(actual(2027, 12, 31), 2028, 1, 2));    // Friday: into the weekend
 
+  // A Wednesday holiday (made up): Monday and Tuesday are unchanged, the
+  // Wednesday to Sunday pickups are a day later.
+  const int32_t wednesday[] = {D(2027, 6, 9)};
+  auto shifted = [&](int d) { return dateFromDays(bin_schedule::actualDay(D(2027, 6, d), HolidayRule::ShiftWeek, wednesday, 1)); };
+  CHECK(same(shifted(7), 2027, 6, 7));    // Monday
+  CHECK(same(shifted(8), 2027, 6, 8));    // Tuesday
+  CHECK(same(shifted(9), 2027, 6, 10));   // Wednesday, the holiday
+  CHECK(same(shifted(10), 2027, 6, 11));  // Thursday
+  CHECK(same(shifted(13), 2027, 6, 14));  // Sunday
+  CHECK(same(shifted(14), 2027, 6, 14));  // next Monday: back to normal
+
   // A pickup pushed into Saturday is still next on that Saturday.
   BinRule rules[BIN_TYPE_COUNT] = {};
   rules[0] = {1, D(2027, 1, 1)};  // Fridays
