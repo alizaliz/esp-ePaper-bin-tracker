@@ -5,14 +5,15 @@
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-6.0-E7352C)](https://docs.espressif.com/projects/esp-idf/)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-0969da)](LICENSE)
 
-A battery-powered e-paper display for Auckland Council rubbish, recycling and food scraps collections. It wakes once a day to fetch the schedule and the weather, redraws, and goes back to sleep.
+A battery-powered e-paper display that shows which bins go out next: rubbish, recycling, food scraps and garden waste. You set up each bin's collection once; the board works out every pickup from that and the public holidays, wakes once a day for the weather, redraws, and goes back to sleep.
 
 ![Labelled diagram of the screen: the next pickup day and bins in a speech bubble, Binny the mascot, and the midday forecast; below, the status icons shown when something needs attention](docs/images/diagram.svg)
 
 - **Next pickup** and which bins go out, with `TONIGHT` and `TODAY` reminders
 - **Binny**, a hand-drawn mascot with a new face each day
 - **Midday forecast** from Open-Meteo
-- **Keeps working offline**, showing the last known schedule
+- **Public holidays** move pickups by your council's rule, with each year's holidays fetched automatically
+- **Keeps working offline**: the schedule needs only the clock
 - **Looks after its battery**: warns on screen, then switches off behind a "charge me" screen
 - **Updates itself** from this project's releases
 
@@ -51,17 +52,19 @@ pio run -t upload      # the first build takes a few minutes
 **2. Configure it** on the **[settings page](https://alizaliz.github.io/esp-ePaper-bin-tracker/config/)**: click **Connect**, choose the bin tracker, then fill in:
 
 - **Wi-Fi:** a 2.4GHz network
-- **Location:** **Use this computer's location** sets the weather location and shows your nearest address
-- **Assessment number:** find your address on the [Council's collection day page](https://www.aucklandcouncil.govt.nz/en/rubbish-recycling/rubbish-recycling-collections/rubbish-recycling-collection-days.html); it's the number at the end of the results page's address
+- **Bins:** tick each bin collected, how often it goes out (every 1 to 8 weeks) and the date of its next usual pickup, then what happens on a public holiday. **Coming up** lists the next eight pickups to check against your council's calendar.
+- **Location:** **Use this computer's location** sets the weather location and the country and region for public holidays
 
-The location is optional; without it, the screen shows `--°` where the forecast would be. Then click **Save and restart**.
+The weather location is optional; without it, the screen shows `--°` where the forecast would be. Then click **Save and restart**.
 
-Until it has Wi-Fi and an address, the board shows a full-screen QR code that opens the settings page. To start again from there, use **Advanced → Reset to defaults** on the settings page, which asks for confirmation first.
+If your council changes its collection days, update the bins on the settings page.
+
+Until it has Wi-Fi and at least one bin, the board shows a full-screen QR code that opens the settings page. To start again from there, use **Advanced → Reset to defaults** on the settings page, which asks for confirmation first.
 
 **3. Check it's working.** The screen redraws within about 20 seconds. The log (`pio device monitor`, or **Device log** on the settings page) ends with something like:
 
 ```
-Next pickup 2026-10-08: rubbish 1, recycling 1, food scraps 1
+Next pickup 2026-10-08: rubbish 1, recycling 1, food scraps 1, garden 0
 Next refresh at 2026-10-07 00:05
 Computer connected over USB: staying awake for flashing, logs and the config page.
 ```
@@ -82,7 +85,7 @@ For a new board, or one being passed on:
 tools/provision.sh xiao
 ```
 
-This builds the latest release in a temporary copy of the repo, without `src/config.h`, so it matches the published firmware: no Wi-Fi, address or location. It then erases the whole flash (settings, saved schedule and battery log) and uploads. The board starts on the setup screen. Add a git ref to build a different version (`tools/provision.sh xiao v1.5.0`), and set `PORT` to choose the serial port.
+This builds the latest release in a temporary copy of the repo, without `src/config.h`, so it matches the published firmware: no Wi-Fi, bins or location. It then erases the whole flash (settings, saved schedule and battery log) and uploads. The board starts on the setup screen. Add a git ref to build a different version (`tools/provision.sh xiao v1.5.0`), and set `PORT` to choose the serial port.
 
 A board built with your own `src/config.h` saves those values on its first boot, so they survive later updates to release firmware.
 
@@ -94,7 +97,9 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Wi-Fi network and password | — | 2.4GHz only. The password is never shown back. |
-| Assessment number | — | Your address on the Council website |
+| Bins | none | Each bin collected: how often, and one pickup date |
+| Holiday rule | A day later after a weekday holiday that week | Or only a pickup on the holiday moves, or none do. Auckland Council uses the first. |
+| Country and region | none | Whose public holidays count. The board fetches each new year's in November. |
 | Midday forecast | on | Off leaves `--°` where the forecast would be |
 | Latitude and longitude | none | Weather location. Without one, the screen shows `--°`. |
 | Show TONIGHT from | 18:00 | When the evening-before reminder appears |
@@ -118,10 +123,10 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | --- | --- |
 | Upload or settings page can't find the board | It's asleep, so its USB is off. With it plugged in, press its button. Failing that, with the case open, disconnect the battery and hold the XIAO's **B** button while plugging in USB-C. Only one program can use the port, so close `pio device monitor`. |
 | `Failed to resolve component 'lvgl__lvgl'` | A one-off on the first build after a clean. Build again. |
-| Just a QR code | The board has no Wi-Fi network or address. Connect it to a computer and open the settings page (the QR code links to it). |
+| Just a QR code | The board has no Wi-Fi network or bins. Connect it to a computer and open the settings page (the QR code links to it). |
 | `no Wi-Fi network set` | Set up Wi-Fi on the settings page. |
 | `no connection to "<SSID>"` | Check the name and password, and that the network is 2.4GHz. |
-| `collection dates not found` or HTTP 406 | 406 means the Council refused the connection; it blocks VPNs. Otherwise check the Assessment number. |
+| The wrong day | Check **Coming up** on the settings page against your council's calendar. Fix the bin's date, or the holiday rule if only holiday weeks are wrong. |
 | `--°` instead of the weather | No forecast: no location is set, the forecast is turned off, or it hasn't been fetched yet. |
 | "Battery flat, CHARGE" | The battery is empty and the board is asleep. Plug in USB-C and press the button; it carries on while it charges. |
 
@@ -139,11 +144,11 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | Out of date | Low battery | Several problems | Battery flat | Not set up |
 | :---: | :---: | :---: | :---: | :---: |
 | ![Schedule out of date](docs/images/screen_stale.png) | ![Low battery](docs/images/screen_low_battery.png) | ![Offline, low battery and out of date](docs/images/screen_offline.png) | ![Battery flat](docs/images/screen_charge.png) | ![A QR code for the settings page](docs/images/screen_setup.png) |
-| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up until it's charged | No Wi-Fi or address yet; the QR code opens the settings page |
+| The dates may be old | Below 10% by default | Offline, low battery, out of date | Left up until it's charged | No Wi-Fi or bins yet; the QR code opens the settings page |
 
 - **Binny** picks a random face each day, never the same two days running, with special faces on bin night and collection day. Worried when offline or out of date, sleepy when the battery is low.
 - **Weather** is today's midday forecast until 2pm, then tomorrow's, so `TONIGHT` shows collection day. Offline, it shows the last forecast it fetched; with none at all, `--°`.
-- **Last known** replaces the day when the pickup has passed or the last fetch is over 48 hours old.
+- **Last known** replaces the day when the clock was lost (after a power cut, until it's back online), or the board's list of public holidays has run out.
 
 <details>
 <summary><b>Themes</b></summary>
@@ -173,7 +178,7 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 
 | When | What happens |
 | --- | --- |
-| **00:05** every night | Full refresh: Wi-Fi, clock, schedule, weather, update check, redraw (12–18 s) |
+| **00:05** every night | Full refresh: Wi-Fi, clock, weather, holidays (once a year), update check, schedule, redraw (12–18 s) |
 | **18:00** before a pickup | Full refresh showing `TONIGHT` |
 | **The button**, or plugging in the battery | Full refresh straight away |
 | After a failed refresh | Retry hourly, up to three times |
@@ -190,10 +195,10 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 
 | If… | You see |
 | --- | --- |
-| Wi-Fi is down | The last schedule, a worried Binny and the no Wi-Fi icon. It retries hourly. |
-| It's been offline for days | "Last known" and the out of date icon |
-| Power was lost | The last schedule, saved in flash, as soon as power returns |
-| The Council website changed | The last schedule stays up; the parser needs updating |
+| Wi-Fi is down | The right pickup (it needs only the clock), a worried Binny and the no Wi-Fi icon. It retries hourly. |
+| It's been offline since November | "Last known" and the out of date icon once the year's holidays run out |
+| Power was lost | The last schedule, saved in flash, marked out of date until the clock is set again |
+| The council changes its days | Update the bins on the settings page |
 | A wake hangs | It's cut short after 90 seconds and retried in an hour |
 
 </details>
@@ -227,7 +232,7 @@ The board spends almost all its time in deep sleep; the e-paper keeps its image 
 
 Each night the board checks this project's [latest release](https://github.com/alizaliz/esp-ePaper-bin-tracker/releases/latest). If it's newer, it downloads it (about a minute), restarts into it and redraws.
 
-- **Safe to fail:** the update goes into a second slot, and must fetch the schedule before it's kept. Otherwise the board goes back to the old version and won't retry that one.
+- **Safe to fail:** the update goes into a second slot, and must get online (set the clock or reach the weather service) before it's kept. Otherwise the board goes back to the old version and won't retry that one.
 - **Skipped** below 30% battery, and for development builds.
 - **Settings page:** shows the version and update progress, and has **Check for updates now**.
 - Settings and the schedule are kept.
@@ -239,7 +244,8 @@ Each night the board checks this project's [latest release](https://github.com/a
 
 | Data | Source | Notes |
 | --- | --- | --- |
-| Collection days | The Council's collection day page | Read until the dates (~16KB of 2.7MB). Dates have no year, so it picks the year the date falls on that weekday. HTML, not an API, so a redesign can break it. |
+| Collection days | You, on the settings page | Each bin's interval and one pickup. Pickups are worked out on the board (`src/bin_schedule.cpp`), and by the settings page for its preview. |
+| Public holidays | [Nager.Date](https://date.nager.at) | The settings page sends this year's and next; the board fetches each later year in November (~5KB, no key). National holidays plus the chosen region's. |
 | Weather | [Open-Meteo](https://open-meteo.com) | Midday temperature and weather code for today and tomorrow, one request a day, no key. Plain HTTP: an encrypted connection to its German servers takes 3–10 s longer. |
 | Time | NTP (`nz.pool.ntp.org`) | Every wake that gets online |
 | Firmware | `github.com/<repo>/releases/latest` | Follows the redirect to the newest tag, avoiding GitHub's 60-requests-an-hour API limit |
@@ -318,7 +324,8 @@ Release files with `-xiao` in their names are for this hardware, and a XIAO only
 | Path | Purpose |
 | --- | --- |
 | `src/main.cpp` | Wake, refresh, scheduling and deep sleep |
-| `src/auckland_council_client.*`, `src/council_parser.*` | Fetch and parse the collection day page |
+| `src/bin_schedule.*` | Works out the next pickup from each bin's interval and the public holidays |
+| `src/holidays.*`, `src/holidays_parse.*` | The saved public holidays, and their yearly refresh |
 | `src/weather_client.*`, `src/weather_types.h` | Midday forecast and its icons |
 | `src/network.*`, `src/https_client.*` | Wi-Fi, NTP and streaming HTTPS |
 | `src/settings.*`, `src/config_service.*` | Settings, and the settings page's USB channel |
@@ -332,7 +339,7 @@ Release files with `-xiao` in their names are for this hardware, and a XIAO only
 | `components/theme_packs/` | The themes built into the firmware, as packs generated from `themes/` |
 | `docs/config/` | The settings page (Web Serial), on GitHub Pages |
 | `docs/images/`, `docs/data/` | README images and the battery log |
-| `tests/` | Council parser and theme pack tests, and the live page check |
+| `tests/` | Schedule, holiday and theme pack tests |
 | `tools/` | Theme pack builder, drawing, preview and README image generators |
 | `sdkconfig*.defaults`, `partitions*.csv` | ESP-IDF settings and flash layouts for each board |
 
@@ -341,9 +348,8 @@ Release files with `-xiao` in their names are for this hardware, and a XIAO only
 <details>
 <summary><b>Tests, CI and releases</b></summary>
 
-- `tests/run.sh` runs the Council parser tests against a saved page, and checks the theme pack loader with every built-in pack and thousands of damaged ones.
-- `tests/check_live.sh <assessment number>` checks the live page still parses. Run it from home: the Council refuses VPNs and data centres (HTTP 406), so it can't run in CI.
-- **CI** builds both boards without `src/config.h`, runs the parser tests and renders the screen previews, failing if anything is off screen.
+- `tests/run.sh` tests the schedule (holiday weeks included) and the holiday list against a saved Nager.Date reply, and checks the theme pack loader with every built-in pack and thousands of damaged ones.
+- **CI** builds both boards without `src/config.h`, runs the tests and renders the screen previews, failing if anything is off screen.
 - **Releases:** `git tag vX.Y.Z && git push origin vX.Y.Z` builds both boards, checks the version matches the tag, and attaches app images (for updates), full images (for flashing) and checksums.
 - **Versions** come from `git describe`. Boards compare them numerically and never replace a development build overnight. Delete `.pio/build` before building a release to flash by hand, or it may carry an old version.
 
