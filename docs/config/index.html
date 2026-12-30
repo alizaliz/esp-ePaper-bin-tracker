@@ -134,11 +134,13 @@
   }
   /* One row per kind of bin: whether it's collected, how often, and when next. */
   .bin-row {
-    display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px 12px; align-items: center;
+    display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 8px 12px; align-items: center;
     padding: 8px 0; border-bottom: 1px solid var(--border);
   }
   .bin-row .check { margin: 0; font-weight: 600; }
   .bin-row select:disabled, .bin-row input:disabled { opacity: 0.4; }
+  .bin-row .week { grid-column: 2 / 4; }
+  @media (max-width: 480px) { .bin-row .week { grid-column: auto; } }
   #preview { margin: 0; padding: 0; list-style: none; }
   #preview li { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 0; border-bottom: 1px solid var(--border); }
   #preview li:last-child { border-bottom: none; }
@@ -193,15 +195,15 @@
 
       <div class="card" id="binsCard">
         <h2>Bins</h2>
-        <p class="hint" style="margin-top:0">Tick each bin collected from your home, how often it goes out and the date of its next usual pickup.</p>
+        <p class="hint" style="margin-top:0">Tick each bin collected from your home, how often it goes out and on which day.</p>
         <div id="binRows"></div>
         <label for="holidayRule" style="margin-top:16px">When there's a public holiday</label>
         <select id="holidayRule">
-          <option value="shiftWeek">Pickups are a day later after a weekday holiday earlier that week, or on the day</option>
-          <option value="nextDay">Only a pickup on the holiday moves, to the next day</option>
+          <option value="nextDay">A pickup on a holiday is a day later</option>
+          <option value="shiftWeek">Every pickup after a weekday holiday that week is a day later</option>
           <option value="none">Pickups go ahead as usual</option>
         </select>
-        <div class="hint">Auckland Council uses the first. Your council's website says which applies.</div>
+        <div class="hint">Auckland Council uses the first. Your council's website says which applies; check <b>Coming up</b> against it.</div>
         <h3>Coming up</h3>
         <ul id="preview"></ul>
         <div class="hint">If your collection days change, update them here.</div>
@@ -724,8 +726,6 @@ $("form").addEventListener("submit", async (e) => {
   const settings = collectSettings();
   if (!legacy) {
     if (!settings.bins.length) return showMessage("Tick at least one bin.", "error");
-    const undated = BIN_TYPES.find(([key]) => binRow(key).on.checked && !binRow(key).date.value);
-    if (undated) return showMessage(`Set the next pickup date for ${undated[1].toLowerCase()}.`, "error");
     if ($("country").value) {
       const sent = await request({ cmd: "holidays", holidays: holidaysForBoard() });
       if (!sent) return showMessage("No answer from the bin tracker. Check it's still connected.", "error");
@@ -912,8 +912,32 @@ function shortDate(day) {
 
 function binRow(key) {
   const row = $("binRows").querySelector(`[data-bin="${key}"]`);
-  return { on: row.querySelector("input[type=checkbox]"), every: row.querySelector("select"),
-    date: row.querySelector("input[type=date]") };
+  const [every, day, week] = row.querySelectorAll("select");
+  return { on: row.querySelector("input[type=checkbox]"), every, day, week };
+}
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+// The first day on or after today that's this weekday (Monday = 0).
+function nextWeekday(day) {
+  return today() + ((day - weekday(today()) + 7) % 7);
+}
+
+// For a bin that goes out every few weeks: which of the next few of its
+// weekdays is a pickup. Keeps the choice when the list is rebuilt, if it can.
+function fillWeeks(row) {
+  const weeks = Number(row.every.value), first = nextWeekday(Number(row.day.value));
+  const chosen = Number(row.week.value);
+  row.week.replaceChildren();
+  for (let i = 0; i < weeks; i++) {
+    const day = first + 7 * i;
+    // Calendar weeks from this one, Monday to Sunday.
+    const ahead = ((day - weekday(day)) - (today() - weekday(today()))) / 7;
+    const when = ahead === 0 ? "this week" : ahead === 1 ? "next week" : `in ${ahead} weeks`;
+    row.week.append(new Option(`Next on ${shortDate(day)} (${when})`, day));
+  }
+  if ([...row.week.options].some((o) => Number(o.value) === chosen)) row.week.value = chosen;
+  row.week.hidden = weeks === 1;
 }
 
 // All the rows exist before any is synced, since syncing shows the preview,
@@ -930,25 +954,25 @@ for (const [key, name] of BIN_TYPES) {
   check.append(on, " " + name);
   const every = document.createElement("select");
   every.setAttribute("aria-label", `How often ${name.toLowerCase()} goes out`);
-  for (let w = 1; w <= 8; w++) {
-    const option = document.createElement("option");
-    option.value = w;
-    option.textContent = w === 1 ? "Every week" : `Every ${w} weeks`;
-    every.append(option);
-  }
+  for (let w = 1; w <= 8; w++) every.append(new Option(w === 1 ? "Every week" : `Every ${w} weeks`, w));
   every.value = key === "rubbish" || key === "food" ? 1 : 2;
-  const date = document.createElement("input");
-  date.type = "date";
-  date.setAttribute("aria-label", `Next ${name.toLowerCase()} pickup`);
-  row.append(check, every, date);
+  const day = document.createElement("select");
+  day.setAttribute("aria-label", `Which day ${name.toLowerCase()} goes out`);
+  WEEKDAYS.forEach((d, i) => day.append(new Option(d, i)));
+  day.value = weekday(today());
+  const week = document.createElement("select");
+  week.className = "week";
+  week.setAttribute("aria-label", `When ${name.toLowerCase()} next goes out`);
+  row.append(check, every, day, week);
   $("binRows").append(row);
+  const parts = { on, every, day, week };
   const sync = () => {
-    every.disabled = date.disabled = !on.checked;
+    every.disabled = day.disabled = week.disabled = !on.checked;
+    fillWeeks(parts);
     showPreview();
   };
-  on.addEventListener("change", sync);
-  every.addEventListener("change", showPreview);
-  date.addEventListener("change", showPreview);
+  for (const control of [on, every, day]) control.addEventListener("change", sync);
+  week.addEventListener("change", showPreview);
   binSyncs.push(sync);
 }
 binSyncs.forEach((sync) => sync());
@@ -958,9 +982,10 @@ function collectBins() {
   const bins = [];
   for (const [key] of BIN_TYPES) {
     const row = binRow(key);
-    if (row.on.checked && row.date.value) {
-      bins.push({ type: key, everyWeeks: Number(row.every.value), date: row.date.value });
-    }
+    if (!row.on.checked) continue;
+    const weeks = Number(row.every.value);
+    const next = weeks === 1 ? nextWeekday(Number(row.day.value)) : Number(row.week.value);
+    bins.push({ type: key, everyWeeks: weeks, date: dayText(next) });
   }
   return bins;
 }
@@ -978,12 +1003,16 @@ function showBoardSchedule(s, holidays) {
     const bin = s.bins.find((b) => b.type === key);
     row.on.checked = !!bin;
     if (bin) {
+      const next = nextRegular(dayNumber(bin.date), bin.everyWeeks);
       row.every.value = bin.everyWeeks;
-      row.date.value = dayText(nextRegular(dayNumber(bin.date), bin.everyWeeks));
+      row.day.value = weekday(next);
+      fillWeeks(row);
+      row.week.value = next;
     }
     row.on.dispatchEvent(new Event("change"));
   }
-  $("holidayRule").value = s.holidayRule || "shiftWeek";
+  // A board not set up yet may carry an older default.
+  $("holidayRule").value = (s.bins.length && s.holidayRule) || "nextDay";
   boardHolidays = holidays && holidays.country ? holidays : null;
   if (boardHolidays) chooseCountry(boardHolidays.country, boardHolidays.region);
   else if (!$("country").value) chooseCountry("NZ", "NZ-AUK");

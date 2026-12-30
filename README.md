@@ -52,7 +52,7 @@ pio run -t upload      # the first build takes a few minutes
 **2. Configure it** on the **[settings page](https://alizaliz.github.io/esp-ePaper-bin-tracker/config/)**: click **Connect**, choose the bin tracker, then fill in:
 
 - **Wi-Fi:** a 2.4GHz network
-- **Bins:** tick each bin collected, how often it goes out (every 1 to 8 weeks) and the date of its next usual pickup, then what happens on a public holiday. **Coming up** lists the next eight pickups to check against your council's calendar.
+- **Bins:** tick each bin collected, how often it goes out (every 1 to 8 weeks) and on which day (and, for bins that don't go out weekly, which week is next), then what happens on a public holiday. **Coming up** lists the next eight pickups to check against your council's calendar.
 - **Location:** **Use this computer's location** sets the weather location and the country and region for public holidays
 
 The weather location is optional; without it, the screen shows `--°` where the forecast would be. Then click **Save and restart**.
@@ -98,7 +98,7 @@ A board built with your own `src/config.h` saves those values on its first boot,
 | --- | --- | --- |
 | Wi-Fi network and password | — | 2.4GHz only. The password is never shown back. |
 | Bins | none | Each bin collected: how often, and one pickup date |
-| Holiday rule | A day later after a weekday holiday that week | Or only a pickup on the holiday moves, or none do. Auckland Council uses the first. |
+| Holiday rule | A pickup on a holiday is a day later | Or every pickup after a weekday holiday that week is a day later, or none move. Auckland Council uses the first. |
 | Country and region | none | Whose public holidays count. The board fetches each new year's in November. |
 | Midday forecast | on | Off leaves `--°` where the forecast would be |
 | Latitude and longitude | none | Weather location. Without one, the screen shows `--°`. |

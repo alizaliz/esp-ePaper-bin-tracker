@@ -115,6 +115,18 @@ void testNextDay() {
   CHECK(same(actual(2027, 4, 1), 2027, 4, 1));      // later in the week: unchanged
   CHECK(same(actual(2027, 12, 27), 2027, 12, 29));  // two holidays in a row
   CHECK(same(dateFromDays(bin_schedule::actualDay(D(2027, 3, 29), HolidayRule::None, h, n)), 2027, 3, 29));
+
+  // New Year 2026-27 in New Zealand: Boxing Day observed Monday 28
+  // December, New Year's Day Friday 1 and the day after observed Monday 4
+  // January. A Thursday pickup on the 31st isn't on a holiday, so it stays.
+  const int32_t newYear[] = {D(2026, 12, 25), D(2026, 12, 28), D(2027, 1, 1), D(2027, 1, 4)};
+  BinRule rules[BIN_TYPE_COUNT];
+  rules[0] = {1, D(2026, 12, 31)};  // rubbish, Thursdays
+  rules[3] = {2, D(2027, 1, 1)};    // garden, every other Friday
+  NextPickup p = bin_schedule::next(D(2026, 12, 30), rules, HolidayRule::NextDay, newYear, 4);
+  CHECK(p.valid && same(p.date, 2026, 12, 31) && p.bins[0] && !p.bins[3]);
+  p = bin_schedule::next(D(2027, 1, 1), rules, HolidayRule::NextDay, newYear, 4);
+  CHECK(p.valid && same(p.date, 2027, 1, 2) && p.bins[3] && !p.bins[0]);  // Friday's moves to Saturday
 }
 
 }  // namespace
